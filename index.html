@@ -499,6 +499,27 @@ body.hasroll #rollbg{opacity:1;pointer-events:auto}
 .btn.pri.go{animation:goglow 1.8s ease-in-out infinite}
 @keyframes goglow{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 28%,transparent),0 10px 30px -10px var(--acc)}}
 @media (prefers-reduced-motion:reduce){.btn.pri.go{animation:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 35%,transparent)}}
+
+/* Short lists: the numbers that matter, one line */
+.item .key{font-size:13.5px;font-weight:600;color:var(--mut);margin-top:6px;line-height:1.4}
+.item .d.hint{display:none}
+
+/* spells: jump to a level */
+.filters.lvls{align-items:center;margin-top:-2px}.filters.lvls .xs{margin-right:2px}
+/* spell slots and resources, up front */
+.resstrip{display:flex;gap:6px;width:100%;overflow-x:auto;scrollbar-width:none;margin:0 0 10px;padding:2px 0;text-align:left}
+.resstrip::-webkit-scrollbar{display:none}
+.resstrip .rs{flex:none;font-size:12.5px;font-weight:700;color:var(--txt);background:var(--card);border:1px solid var(--edge);border-radius:999px;padding:6px 11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.resstrip .rs b{color:var(--mut);font-weight:700;margin-right:3px}
+.resstrip .rs.out,.resstrip .rs .out{color:var(--dim)}
+.resstrip .rs>span+span{margin-left:4px}
+/* movement: one slider */
+.mvrow{display:flex;align-items:center;gap:10px;margin:8px 0 4px}.mvrow .iconbtn{flex:none;width:44px;height:44px;font-size:20px}
+.mvslide{flex:1;-webkit-appearance:none;appearance:none;height:10px;border-radius:6px;background:linear-gradient(90deg,var(--acc) var(--p,0%),var(--fill) var(--p,0%));outline:none;margin:0}
+.mvslide::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:var(--card);border:3px solid var(--acc);box-shadow:0 2px 8px var(--shade, rgba(0,0,0,.3))}
+.mvslide::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--card);border:3px solid var(--acc)}
+.pill svg{flex:none}
+.resstrip .rs i{font-style:normal;color:var(--mut);font-weight:600}
 </style>
 </head>
 <body>
@@ -530,7 +551,8 @@ const I = {
   link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg>',
   conc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 19V5M9 7h6"/></svg>',
-  cond: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>'
+  // a dazed face with stars circling it: conditions
+  cond: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14.5" r="6.5"/><path d="M9.3 13.2l1.4 1.4M10.7 13.2l-1.4 1.4M13.3 13.2l1.4 1.4M14.7 13.2l-1.4 1.4M10.3 17.6h3.4"/><path d="M5.5 5.5c2.5-2.2 10.5-2.2 13 0"/><path d="M8 2.8l.5 1.4M16 2.8l-.5 1.4"/></svg>'
 };
 
 /* ---------- rules ---------- */
@@ -4723,6 +4745,11 @@ function render() {
     sb.scrollTop = y;
   }
 }
+// the conditions you have, by name: the first two, then how many more
+function condNames() {
+  const L = [...CONDS.filter(c => c.g !== 'a' && condOn(c.k)).map(c => c.n), ...(S.cond.exhaust ? [`Exhaustion ${S.cond.exhaust}`] : [])];
+  return esc(L.slice(0, 2).join(' · ')) + (L.length > 2 ? ` +${L.length - 2}` : '');
+}
 function condCount() {
   return (S.cond.exhaust ? 1 : 0) + CONDS.filter(c => c.g !== 'a' && condOn(c.k)).length;
 }
@@ -4814,7 +4841,7 @@ function vitals() {
   return `<div class="vit"><div class="row" style="flex-wrap:wrap;gap:7px">
    <button class="pill" data-act="hp" style="color:${hp.cur <= hp.max / 4 ? 'var(--bad)' : 'var(--txt)'}">${I.heart}<span>${hp.cur}${hp.temp ? `<span class="mut">+${hp.temp}</span>` : ''}<span class="mut">/${hp.max}</span></span></button>
    <button class="pill" data-act="acEdit">${I.shield}${Math.max(1, ch.ac + (S.blade ? intMod() : 0) + condFx().ac)}${ch.acImported != null && ch.ac !== ch.acImported ? '<span class="mut" style="font-size:11px">✎</span>' : ''}</button>
-   ${n ? `<button class="pill" data-act="conditions" style="border-color:rgba(242,184,75,.5);color:var(--warn)">${I.cond}${n} condition${n > 1 ? 's' : ''}</button>` : `<button class="pill" data-act="conditions" style="color:var(--mut)" aria-label="Conditions">${I.cond}</button>`}
+   ${n ? `<button class="pill" data-act="conditions" style="border-color:rgba(242,184,75,.5);color:var(--warn)">${I.cond}<span>${condNames()}</span></button>` : `<button class="pill" data-act="conditions" style="color:var(--mut)" aria-label="Conditions">${I.cond}</button>`}
    <button class="pill starpill ${ch.insp ? 'on' : ''}" data-act="inspOpen" aria-label="${is14('insp') ? 'Inspiration' : 'Heroic Inspiration'}: ${ch.insp ? 'you have it' : 'none'}">${ch.insp ? '★' : '☆'}</button>
    ${S.dying ? `<span class="pill" style="border-color:rgba(242,95,92,.5);color:var(--bad)">${S.dying.dead ? 'Dead' : 'Unconscious'}</span>` : ''}
    ${S.conc ? `<button class="pill" data-act="dropConc" style="border-color:var(--line);background:var(--soft)">${I.conc}<span>${esc(S.conc)}</span><span class="mut">✕</span></button>` : ''}
@@ -5012,12 +5039,13 @@ function turnView() {
     ) +
     `
   <div class="econ">${chip('action', 'Action')}${chip('bonus', 'Bonus')}${chip('reaction', 'Reaction')}</div>
+  ${resStrip()}
   ${c.attacksLeft > 0 ? `<button class="card row between" style="width:100%;margin-bottom:10px;border-color:var(--line)" data-act="atkTick"><div style="text-align:left"><div style="font-weight:800">Attacks remaining: ${c.attacksLeft}</div><div class="sm mut">Tap after each attack · you can move between them</div></div><div class="atkpips">${Array.from({ length: Math.max(c.atkMax || 0, c.attacksLeft) }, (_, i) => `<i class="${i < c.attacksLeft ? '' : 'u'}"></i>`).join('')}</div></button>` : ''}
   <button class="card move" style="width:100%;text-align:left" data-act="movement">
    <div class="row between"><div><div class="ctitle">Movement</div><div class="row" style="align-items:baseline;gap:8px;margin-top:4px"><span class="big" style="color:${left ? 'var(--txt)' : 'var(--dim)'}">${left}</span><span class="mut" style="font-size:15px;font-weight:600">/ ${tot} ft left</span></div></div>
    <div class="ic2">${I.boot}</div></div>
    <div class="bar"><i style="width:${pct}%"></i></div>
-   <div class="sm mut" style="margin-top:8px">${c.surprisedTurn ? 'Surprised — no movement this turn' : c.noMove ? "Steady Aim: you can't move this turn" : `Moved ${c.moveUsed} ft${c.dash ? ` · Dash +${c.dash} ft` : ''} · tap to log`}${sn ? ` · <span style="color:var(--warn)">${sn}</span>` : ''}${c.status.includes('Disengaged') ? ' · <span style="color:var(--ok)">No opportunity attacks</span>' : ''}</div>
+   <div class="sm mut" style="margin-top:8px">${c.surprisedTurn ? 'Surprised — no movement this turn' : c.noMove ? "Steady Aim: you can't move this turn" : `Moved ${c.moveUsed} ft${c.dash ? ` · Dash +${c.dash} ft` : ''} · tap to set`}${sn ? ` · <span style="color:var(--warn)">${sn}</span>` : ''}${c.status.includes('Disengaged') ? ' · <span style="color:var(--ok)">No opportunity attacks</span>' : ''}</div>
   </button>
   <div class="tiles">
    ${tile('actions', I.sword, 'Actions', c.action ? 'Available' : 'Used: ' + esc(spentOn('action') || ''), !c.action)}
@@ -5056,6 +5084,7 @@ function offView() {
    <div class="display" style="font-size:20px;font-weight:700">${c.reaction ? 'Reaction Ready' : 'Reaction Used'}</div>
    <div class="sm mut" style="margin-top:4px">${c.reaction ? `You can respond once before your next turn${nR ? ` · <b style="color:var(--acct)">${c.held.length ? 'see held actions & ' : ''}${nR} option${nR > 1 ? 's' : ''} below ↓</b>` : ''}` : `${spentOn('reaction') === 'Surprised' ? 'Surprised — no reactions until your first turn ends' : `Used on ${esc(spentOn('reaction') || 'a reaction')} · back at the start of your turn`}`}</div>
   </button>
+  ${resStrip()}
   ${condCard()}${c.status.length || S.cond.prone || condList().length || S.rage ? `<div class="status">${S.rage ? '<span class="tag a">Raging — halve bludgeoning, piercing & slashing damage</span>' : ''}${S.cond.prone ? '<span class="tag warn">Prone — melee attacks vs you have advantage</span>' : ''}${condTags()}${c.status.map(s => `<span class="tag a">${esc(s)}${s === 'Dodging' ? ' — attacks vs you have disadvantage' : ''}</span>`).join('')}</div>` : ''}
   ${c.held.length ? '' : reactList}
   ${c.held.length ? `<div class="row between sec" id="heldList"><span class="xs">Held Actions</span><span class="sm">${c.held.length}</span></div>` : ''}
@@ -5136,6 +5165,28 @@ function noteLines(o, max) {
       ? `<div class="sm mut" style="margin-top:4px">+${N.length - max} more ›</div>`
       : '')
   );
+}
+// Short lists: a name, its cost and the numbers that matter; tap for the full text (Joy's playtest)
+let SHORT = true;
+try {
+  SHORT = localStorage.getItem('initiative-short') !== '0';
+} catch (e) {}
+// the numbers worth seeing at a glance: dice, a save and its DC, a range
+function keyLine(d) {
+  const t = plain(d || '').replace(/−/g, '-'),
+    out = [],
+    add = x => x && !out.some(y => y.toLowerCase() === x.toLowerCase()) && out.push(x);
+  const dice = t.match(/\b\d+d\d+(?:\s?[+-]\s?(?:\d+(?!d)|STR|DEX|CON|INT|WIS|CHA)\b)?(?:\s(?:acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder))?/g) || [];
+  dice.slice(0, 2).forEach(add);
+  const sv = t.match(/\b(STR|DEX|CON|INT|WIS|CHA|Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)(?: saving throw| save)\b[^.]*?\bDC\s?(\d+)|\bDC\s?(\d+)\s(STR|DEX|CON|INT|WIS|CHA)\b/);
+  if (sv) add(sv[2] ? `${sv[1].slice(0, 3).toUpperCase()} save DC ${sv[2]}` : `${sv[4]} save DC ${sv[3]}`);
+  else {
+    const s2 = t.match(/\b(STR|DEX|CON|INT|WIS|CHA)\s(?:saving throw|save)\b/);
+    if (s2) add(`${s2[1]} save`);
+  }
+  const rg = t.match(/\bwithin (\d+) (?:ft|feet)\b|\b(\d+)-?(?:ft|foot)[- ](radius|cone|cube|line|sphere|emanation)/i);
+  if (rg) add(rg[1] ? `${rg[1]} ft` : `${rg[2]}-ft ${rg[3].toLowerCase()}`);
+  return out.slice(0, 4).map(x => eh(x)).join(' · ');
 }
 function item(o, opts = {}) {
   if (o.wl) return atkItem(o);
@@ -5222,12 +5273,13 @@ function item(o, opts = {}) {
           .map(s => `<button data-act="castAt" data-arg="${o._id}|${s.k}">${s.label}</button>`)
           .join('')}</div>`
       : '';
-  return `<div class="item tap ${dis ? 'dis' : ''}" data-act="details" data-arg="${o._id}"><div class="row between" style="align-items:flex-start"><div style="flex:1;min-width:0"><div class="t">${esc(o.n)} <span class="more">›</span></div><div class="row" style="flex-wrap:wrap;gap:5px;margin-top:6px">${tags}</div><div class="d">${eh(o.d || '')}</div>${noteLines(o, 1)}${o.curse ? ampRow(o, dis) : ''}${warn ? `<div class="sm" style="color:var(--warn);margin-top:6px">⚠ ${esc(warn)} — allowed as a house rule</div>` : ''}</div><button class="use ${dis ? 'sec2' : ''}" data-act="use" data-arg="${o._id}">${opts.btn || (isSpell ? 'Cast' : 'Use')}</button></div>${up}</div>`;
+  return `<div class="item tap ${dis ? 'dis' : ''}" data-act="details" data-arg="${o._id}"><div class="row between" style="align-items:flex-start"><div style="flex:1;min-width:0"><div class="t">${esc(o.n)} <span class="more">›</span></div><div class="row" style="flex-wrap:wrap;gap:5px;margin-top:6px">${tags}</div>${SHORT ? (keyLine(o.d) ? `<div class="key">${keyLine(o.d)}</div>` : '') : `<div class="d">${eh(o.d || '')}</div>${noteLines(o, 1)}`}${o.curse ? ampRow(o, dis) : ''}${warn ? `<div class="sm" style="color:var(--warn);margin-top:6px">⚠ ${esc(warn)} — allowed as a house rule</div>` : ''}</div><button class="use ${dis ? 'sec2' : ''}" data-act="use" data-arg="${o._id}">${opts.btn || (isSpell ? 'Cast' : 'Use')}</button></div>${up}</div>`;
 }
 
 /* ---------- spells ---------- */
 let openCast = null,
-  spellFilter = 'now';
+  spellFilter = 'now',
+  spellLvl = 'all'; // jump straight to one spell level (Joy's playtest)
 function slotChoices(s) {
   const out = [],
     sl = CH().slots;
@@ -5640,7 +5692,7 @@ function weaponRowsInner(btn) {
   return ch.weapons
     .map((w, wi) => {
       const m = wMastery(w, ch);
-      return `<div class="wpn tap" data-act="wdetails" data-arg="w${wi}"><div style="flex:1"><b>${esc(w.n)} <span class="more">›</span></b><div class="sm mut">${esc(w.range)}${w.light ? ' · Light' : ''}${w.shil ? ` · <span style="color:var(--acct)">Shillelagh (${w.shil})</span>` : ''}${w.noProf ? ' · <span style="color:var(--warn)">not proficient</span>' : ''}${(w.condDmg || []).map(x => ' · ' + esc(x)).join('')}</div></div><div style="text-align:right;flex:none;padding-left:10px"><div class="num" style="color:var(--acct)">+${w.hit}</div><div class="sm mut">${esc(w.dmg)} ${esc(w.type)}</div></div>${btn ? atkBtn(ch.weapons.indexOf(w)) : ''}${m ? `<div class="sm" style="flex-basis:100%;margin-top:8px;display:flex;gap:8px;align-items:flex-start;line-height:1.45"><span class="tag a" style="flex:none">${m}</span><span class="mut" style="padding-top:2px">${MDESC[m]}</span></div>` : ''}</div>`;
+      return `<div class="wpn tap" data-act="wdetails" data-arg="w${wi}"><div style="flex:1"><b>${esc(w.n)} <span class="more">›</span></b><div class="sm mut">${esc(w.range)}${w.light ? ' · Light' : ''}${w.shil ? ` · <span style="color:var(--acct)">Shillelagh (${w.shil})</span>` : ''}${w.noProf ? ' · <span style="color:var(--warn)">not proficient</span>' : ''}${(w.condDmg || []).map(x => ' · ' + esc(x)).join('')}</div></div><div style="text-align:right;flex:none;padding-left:10px"><div class="num" style="color:var(--acct)">+${w.hit}</div><div class="sm mut">${esc(w.dmg)} ${esc(w.type)}</div></div>${btn ? atkBtn(ch.weapons.indexOf(w)) : ''}${m ? (SHORT ? `<div style="flex-basis:100%;margin-top:6px"><span class="tag a">${m}</span></div>` : `<div class="sm" style="flex-basis:100%;margin-top:8px;display:flex;gap:8px;align-items:flex-start;line-height:1.45"><span class="tag a" style="flex:none">${m}</span><span class="mut" style="padding-top:2px">${MDESC[m]}</span></div>`) : ''}</div>`;
     })
     .join('');
 }
@@ -5658,19 +5710,19 @@ function actionsSheet() {
   <div class="xs sec">Fight</div>
   <div class="item ${canAttack() || offAvail() ? '' : 'dis'}" style="${c.attacksLeft > 0 || offAvail() ? 'border-color:var(--line)' : ''}"><div class="t">Attack${n > 1 ? ` ×${n}` : ''}</div>
    <div class="row" style="gap:5px;margin-top:6px;flex-wrap:wrap">${costTag('A')}${n > 1 ? `<span class="tag a">${S.ws ? 'Multiattack' : 'Extra Attack'}</span>` : ''}${c.attacksLeft > 0 ? `<span class="tag ok">${c.attacksLeft} attack${c.attacksLeft > 1 ? 's' : ''} left</span>` : !c.action ? '<span class="tag">Action used</span>' : ''}${!is14('draw') && !S.ws ? '<span class="tag">Draw/stow a weapon with each attack</span>' : ''}</div>
-   <div class="d">${c.attacksLeft > 0 ? 'Pick a weapon for your next attack. You can move between attacks.' : c.action ? `Tap Attack on a weapon. The first one uses your Action${n > 1 ? ` and gives you ${n} attacks` : ''}.` : 'Your Action is used.'}</div>
+   <div class="d ${SHORT ? 'hint' : ''}">${c.attacksLeft > 0 ? 'Pick a weapon for your next attack. You can move between attacks.' : c.action ? `Tap Attack on a weapon. The first one uses your Action${n > 1 ? ` and gives you ${n} attacks` : ''}.` : 'Your Action is used.'}</div>
    <div style="margin-top:8px">${weaponRows(true)}</div>${offhandBlock(false)}</div>
-  <div class="item ${canAttack() ? '' : 'dis'}"><div class="row between" style="align-items:flex-start"><div style="flex:1"><div class="t">Grapple or Shove</div><div class="row" style="gap:5px;margin-top:6px;flex-wrap:wrap"><span class="tag a">Uses one attack</span>${!canAttack() ? '<span class="tag">No attacks left</span>' : c.attacksLeft > 0 ? `<span class="tag ok">${c.attacksLeft} attack${c.attacksLeft > 1 ? 's' : ''} left</span>` : ''}</div><div class="d">${g ? eh('Replace one attack: contested STR (Athletics) vs their Athletics or Acrobatics. Shove knocks prone or pushes 5 ft.' + skTxt('athletics')) : eh(`Unarmed Strike option: the target makes a STR or DEX save, DC ${grappleDC()}. On a fail: grapple it, or shove it 5 ft / knock it prone.`)}${!canAttack() ? `<div class="sm" style="color:var(--warn);margin-top:6px">A grapple replaces one attack from your Attack action, and you have none left this turn.${atkCount() < 2 ? ' With Extra Attack you could hit and then grapple.' : ''}</div>` : ''}</div></div><button class="use ${canAttack() ? '' : 'sec2'}" data-act="grapple">Use</button></div></div>
+  <div class="item ${canAttack() ? '' : 'dis'}"><div class="row between" style="align-items:flex-start"><div style="flex:1"><div class="t">Grapple or Shove</div><div class="row" style="gap:5px;margin-top:6px;flex-wrap:wrap"><span class="tag a">Uses one attack</span>${!canAttack() ? '<span class="tag">No attacks left</span>' : c.attacksLeft > 0 ? `<span class="tag ok">${c.attacksLeft} attack${c.attacksLeft > 1 ? 's' : ''} left</span>` : ''}</div><div class="${SHORT ? 'key' : 'd'}">${SHORT ? (g ? 'Contested STR (Athletics)' : eh(`STR or DEX save DC ${grappleDC()}`)) : g ? eh('Replace one attack: contested STR (Athletics) vs their Athletics or Acrobatics. Shove knocks prone or pushes 5 ft.' + skTxt('athletics')) : eh(`Unarmed Strike option: the target makes a STR or DEX save, DC ${grappleDC()}. On a fail: grapple it, or shove it 5 ft / knock it prone.`)}${!canAttack() ? `<div class="sm" style="color:var(--warn);margin-top:6px">A grapple replaces one attack from your Attack action, and you have none left this turn.${atkCount() < 2 ? ' With Extra Attack you could hit and then grapple.' : ''}</div>` : ''}</div></div><button class="use ${canAttack() ? '' : 'sec2'}" data-act="grapple">Use</button></div></div>
   ${
     actSpells.length && !S.ws
       ? (() => {
           const nNow = actSpells.filter(usableNow).length,
             on = c.action && nNow > 0;
-          return `<div class="item ${on ? '' : 'dis'}"><div class="row between" style="align-items:flex-start"><div style="flex:1;min-width:0"><div class="t">${old ? 'Cast a Spell' : 'Magic — cast a spell'}</div><div class="row" style="gap:5px;margin-top:6px">${costTag('A')}<span class="tag">${on ? `${nNow} Action spell${nNow > 1 ? 's' : ''} castable` : !c.action ? 'Action used' : 'None castable now'}</span></div><div class="d">Opens your spell list, showing only the spells you can cast right now.</div></div><button class="use ${on ? '' : 'sec2'}" data-act="spells" data-arg="now">Spells ›</button></div></div>`;
+          return `<div class="item ${on ? '' : 'dis'}"><div class="row between" style="align-items:flex-start"><div style="flex:1;min-width:0"><div class="t">${old ? 'Cast a Spell' : 'Magic — cast a spell'}</div><div class="row" style="gap:5px;margin-top:6px">${costTag('A')}<span class="tag">${on ? `${nNow} Action spell${nNow > 1 ? 's' : ''} castable` : !c.action ? 'Action used' : 'None castable now'}</span></div><div class="d ${SHORT ? 'hint' : ''}">Opens your spell list, showing only the spells you can cast right now.</div></div><button class="use ${on ? '' : 'sec2'}" data-act="spells" data-arg="now">Spells ›</button></div></div>`;
         })()
       : ''
   }
-  <div class="item ${c.action ? '' : 'dis'}" style="border-color:var(--line)"><div class="row between" style="align-items:flex-start"><div><div class="t">Ready (hold an action)</div><div class="row" style="gap:5px;margin-top:6px">${costTag('A')}<span class="tag warn">Uses Reaction later</span></div><div class="d">Pick a trigger and what you'll do. It shows on your reactions screen until your next turn.</div></div><button class="use ${c.action ? '' : 'sec2'}" data-act="ready">Ready</button></div></div>
+  <div class="item ${c.action ? '' : 'dis'}" style="border-color:var(--line)"><div class="row between" style="align-items:flex-start"><div><div class="t">Ready (hold an action)</div><div class="row" style="gap:5px;margin-top:6px">${costTag('A')}<span class="tag warn">Uses Reaction later</span></div><div class="d ${SHORT ? 'hint' : ''}">Pick a trigger and what you'll do. It shows on your reactions screen until your next turn.</div></div><button class="use ${c.action ? '' : 'sec2'}" data-act="ready">Ready</button></div></div>
   ${
     fs.filter(f => f.t === 'A').length
       ? `<div class="xs sec">${CLS[ch.cls].n} actions</div>${fs
@@ -5720,8 +5772,12 @@ function spellsSheet() {
     sl = ch.slots,
     c = C();
   const keys = Object.keys(sl);
+  const lvls = [...new Set(spells().map(s => s.lvl || 0))].sort((a, b) => a - b);
+  if (spellLvl !== 'all' && !lvls.includes(+spellLvl)) spellLvl = 'all';
   const list = spells().filter(
-    s => spellFilter === 'all' || (spellFilter === 'now' ? usableNow(s) : effT(s) === spellFilter)
+    s =>
+      (spellFilter === 'all' || (spellFilter === 'now' ? usableNow(s) : effT(s) === spellFilter)) &&
+      (spellLvl === 'all' || (s.lvl || 0) === +spellLvl)
   );
   const byLvl = {};
   list.forEach(s => (byLvl[s.lvl] = byLvl[s.lvl] || []).push(s));
@@ -5778,6 +5834,7 @@ function spellsSheet() {
         `<button class="${spellFilter === k ? 'on' : ''}" data-act="sfilter" data-arg="${k}">${l}</button>`
     )
     .join('')}</div>
+  ${lvls.length > 1 ? `<div class="filters lvls"><span class="xs mut">Level</span>${[['all', 'All'], ...lvls.map(l => [String(l), l ? String(l) : 'Cantrips'])].map(([k, l]) => `<button class="${String(spellLvl) === k ? 'on' : ''}" data-act="slvl" data-arg="${k}">${l}</button>`).join('')}</div>` : ''}
   ${S.conc ? `<div class="tag warn" style="display:inline-block;margin:6px 0">Concentrating on ${esc(S.conc)} — a new concentration spell ends it</div>` : ''}
   ${
     Object.keys(byLvl)
@@ -5789,7 +5846,7 @@ function spellsSheet() {
       .join('') ||
     (spellFilter === 'now'
       ? '<div class="empty">Nothing you can cast with what\'s left this turn. Check <b>All</b> to see everything.</div>'
-      : '<div class="empty">No spells in this filter.</div>')
+      : `<div class="empty">No spells in this filter${spellLvl !== 'all' ? ` at ${+spellLvl ? 'level ' + spellLvl : 'cantrip level'}` : ''}.</div>`)
   }
   <button class="btn" style="margin-top:14px" data-act="addSpell">+ Add a missing spell</button>
   <p class="sm mut" style="margin-top:8px">${CH().source === 'ddb' ? "D&amp;D Beyond doesn't always export spells a subclass always has prepared (domain, circle or oath spells). Add them here." : 'Learned a spell from a scroll, a feat or your DM? Add it here.'}</p>`;
@@ -5818,35 +5875,32 @@ function moveSheet() {
   const c = C(),
     tot = totalMove(),
     left = moveLeft(),
-    sp = effSpeed();
-  const nSq = Math.ceil(tot / 5),
-    used = Math.ceil(c.moveUsed / 5),
-    base = sp / 5,
     sn = speedNote();
-  return `<div style="text-align:center;padding:6px 0 4px"><div class="hpbig" style="color:${left ? 'var(--txt)' : 'var(--dim)'}">${left}<span style="font-size:20px" class="mut"> ft</span></div><div class="sm mut">remaining of ${tot} ft${c.dash ? ` (incl. +${c.dash} Dash)` : ''}</div>${sn ? `<div class="sm" style="color:var(--warn);margin-top:4px">${sn}</div>` : ''}</div>
+  // less is more: say how far you went; the DM tells you what terrain costs (Joy's playtest)
+  const speedFx = [universal()[0], ...feats().filter(f => f.effect === 'dash')].filter(Boolean);
+  return `<div style="text-align:center;padding:6px 0 4px"><div class="hpbig" id="mvLeft" style="color:${left ? 'var(--txt)' : 'var(--dim)'}">${left}<span style="font-size:20px" class="mut"> ft</span></div><div class="sm mut">left of ${tot} ft${c.dash ? ` (incl. +${c.dash} Dash)` : ''}</div>${sn ? `<div class="sm" style="color:var(--warn);margin-top:4px">${sn}</div>` : ''}</div>
   ${
     S.ws && Object.keys(beast().sp).length > 1
       ? `<div class="filters" style="justify-content:center">${SPD.filter(([k]) => beast().sp[k])
-          .map(
-            ([k, l]) =>
-              `<button class="${S.ws.mode === k ? 'on' : ''}" data-act="wsMode" data-arg="${k}">${l} ${beast().sp[k]} ft</button>`
-          )
-          .join(
-            ''
-          )}</div><div class="sm mut" style="text-align:center">Switching speeds mid-turn: what you've already moved counts against the new speed.</div>`
+          .map(([k, l]) => `<button class="${S.ws.mode === k ? 'on' : ''}" data-act="wsMode" data-arg="${k}">${l} ${beast().sp[k]} ft</button>`)
+          .join('')}</div><div class="sm mut" style="text-align:center">Switching speeds mid-turn: what you've already moved counts against the new speed.</div>`
       : ''
   }
-  <div class="row between sm" style="margin-top:10px;font-weight:700"><span>Moved <span style="color:var(--acct)">${c.moveUsed} ft</span></span><span class="mut">${left} ft left</span></div>
-  <div class="squares">${Array.from({ length: nSq }, (_, i) => `<i class="sq ${i < used ? 'f' : ''} ${i >= base ? 'dash' : ''}"></i>`).join('')}</div>
-  <div class="sm mut" style="margin-top:6px">Each square is 5 ft${c.dash ? '; dashed squares come from Dash' : ''}.</div>
-  <div class="toggle"><span>Difficult terrain <span class="sm mut">(costs double)</span></span><button class="sw ${c.flags.difficult ? 'on' : ''}" data-act="difficult"></button></div>
-  ${CH().landStride ? '<div class="sm" style="margin-top:6px;color:var(--ok)">Land\'s Stride: nonmagical difficult terrain costs you no extra movement — only switch this on for magical terrain (like Entangle or Spike Growth).</div>' : ''}
-  <div class="stepper">${[5, 10, 15, 30].map(v => `<button data-act="mv" data-arg="${v}">+${v}</button>`).join('')}</div>
-  <div class="stepper" style="grid-template-columns:1fr 1fr 1fr"><button class="neg" data-act="mv" data-arg="-5">−5</button><button class="neg" data-act="mvUndo">Undo</button><button class="neg" data-act="mvReset">Reset</button></div>
-  <div class="xs sec">Movement options</div>
-  ${S.cond.prone ? item({ _id: 'xstand', n: 'Stand up from prone', t: 'O', d: `Costs half your speed (${Math.floor((S.ws ? beast().sp.walk || 0 : CH().speed) / 2)} ft).` }) : item({ _id: 'xprone', n: 'Drop prone', t: 'F', d: 'Free. Ranged attacks against you have disadvantage; melee attacks within 5 ft have advantage.' })}
-  ${item(universal()[0])}
-  ${c.moves.length ? `<div class="xs sec">This turn</div><div class="sm mut">${c.moves.map(m => `${m.cost} ft${m.note ? ' (' + m.note + ')' : ''}`).join(' → ')}</div>` : ''}`;
+  <div class="row between sm" style="margin-top:12px;font-weight:700"><span>Moved <span id="mvUsed" style="color:var(--acct)">${c.moveUsed} ft</span></span><span class="mut">drag, or tap ± 5</span></div>
+  <div class="mvrow"><button class="iconbtn" data-act="mvSet" data-arg="${c.moveUsed - 5}" aria-label="5 ft less">−</button><input class="mvslide" type="range" min="0" max="${tot}" step="5" value="${c.moveUsed}" aria-label="Feet moved" style="--p:${tot ? (100 * c.moveUsed) / tot : 0}%" oninput="mvLive(this)" onchange="ACT.mvSet(this.value)"><button class="iconbtn" data-act="mvSet" data-arg="${c.moveUsed + 5}" aria-label="5 ft more">+</button></div>
+  <div class="xs sec">Changes your speed</div>
+  ${speedFx.map(o => item(o)).join('')}
+  ${S.cond.prone ? item({ _id: 'xstand', n: 'Stand up from prone', t: 'O', d: `Costs half your speed (${Math.floor((S.ws ? beast().sp.walk || 0 : CH().speed) / 2)} ft).` }) : item({ _id: 'xprone', n: 'Drop prone', t: 'F', d: 'Free. Ranged attacks against you have disadvantage; melee attacks within 5 ft have advantage.' })}`;
+}
+// the slider shows where it is while you drag; letting go saves it
+function mvLive(el) {
+  const tot = +el.max,
+    v = +el.value;
+  el.style.setProperty('--p', tot ? (100 * v) / tot + '%' : '0%');
+  const u = $('#mvUsed'),
+    l = $('#mvLeft');
+  if (u) u.textContent = v + ' ft';
+  if (l) l.firstChild.textContent = tot - v;
 }
 function rulesSheet() {
   const ch = CH(),
@@ -6681,6 +6735,24 @@ function mcSheet() {
   const m = mcCheck() || [];
   return `<button class="backlink" data-act="back">‹ Back</button>${m.map(x => `<div class="wpn"><div style="flex:1"><b>${esc(x.c.n)} ${x.c.lvl}</b><div class="sm mut">Needs ${esc(x.txt)}</div>${x.ok ? '' : `<div class="sm" style="color:var(--warn)">Not met: ${esc(x.miss.join(', '))}</div>`}</div><span class="tag ${x.ok ? 'ok' : 'warn'}">${x.ok ? '✓ Met' : 'Check with DM'}</span></div>`).join('')}<div class="sm mut" style="margin-top:8px">Based on your current scores. You need these to take a level in a class, and to leave your current one.</div>`;
 }
+// spell slots and limited uses, where you can see them mid-fight (Joy's playtest)
+function resStrip() {
+  const ch = CH(),
+    sl = Object.entries(ch.slots || {}).filter(([, x]) => x.max),
+    R = Object.values(ch.res || {}).filter(x => x.max);
+  if (!sl.length && !R.length) return '';
+  const slots = sl.length ? `<span class="rs"><b>Slots</b> ${sl.map(([k, x]) => `<span class="${x.max - x.used ? '' : 'out'}"><i>${k === 'P' ? 'Pact' : 'L' + k}</i> ${x.max - x.used}</span>`).join('<i> · </i>')}</span>` : '';
+  return `<button class="resstrip" data-act="resOpen" aria-label="Spell slots and resources">${slots}${R.map(x => `<span class="rs ${x.cur ? '' : 'out'}"><b>${esc(resName(x.k))}</b> ${x.cur}/${x.max}</span>`).join('')}</button>`;
+}
+function resSheet() {
+  const ch = CH(),
+    sl = ch.slots || {},
+    keys = Object.keys(sl).filter(k => sl[k].max),
+    R = Object.values(ch.res || {}).filter(x => x.max);
+  return `${keys.length ? `<div class="card"><div class="xs mut" style="margin-bottom:10px">Spell slots · tap to adjust</div><div class="slots">${keys.map(k => { const x = sl[k]; return `<div class="slotrow"><span class="lv">${k === 'P' ? 'Pact L' + x.lvl : 'Level ' + k}</span>${Array.from({ length: x.max }, (_, i) => `<button class="pip ${i < x.max - x.used ? '' : 'u'}" data-act="slot" data-arg="${k}|${i}"></button>`).join('')}<span class="mut sm" style="margin-left:auto">${x.max - x.used}/${x.max}</span></div>`; }).join('')}</div></div>` : ''}
+  ${R.length ? `<div class="mgrp mres" style="margin-top:10px">${R.map(x => `<div class="wpn"><b>${esc(resName(x.k))}</b><div class="row"><button class="iconbtn" style="width:36px;height:36px" data-act="resAdj" data-arg="${x.k}|-1" aria-label="One less">−</button><span class="num" style="min-width:52px;text-align:center">${x.cur}/${x.max}</span><button class="iconbtn" style="width:36px;height:36px" data-act="resAdj" data-arg="${x.k}|1" aria-label="One more">+</button></div></div>`).join('')}</div>` : ''}
+  <p class="sm mut" style="margin-top:10px">The app counts these as you use things. Match them to your sheet if they drift.</p>`;
+}
 function menuSheet() {
   const ch = CH(),
     r = Object.values(ch.res),
@@ -6705,6 +6777,7 @@ function menuSheet() {
   ].join('');
   const app = [
     mrow('colOpen', '<i class="cdot"></i>', 'Appearance', `${LOOKS[myLook]} · ${esc(myCol ? (COLS.find(x => x[1] === myCol) || ['Class colour'])[0] : 'class colour')}`),
+    mrow('shortTog', MI.note, 'Short lists', SHORT ? 'On · tap a name for the full text' : 'Off · full text everywhere'),
     mrow('fbOpen', MI.chat, 'Send feedback'),
     mrow('aboutOpen', MI.info, 'About this beta')
   ].join('');
@@ -9541,6 +9614,25 @@ const ACT = {
   },
   sfilter(f) {
     spellFilter = f;
+    render();
+  },
+  slvl(l) {
+    spellLvl = l;
+    render();
+  },
+  resOpen() {
+    openSheet('Resources', resSheet);
+  },
+  mvSet(v) {
+    const c = C(),
+      n = Math.max(0, Math.min(totalMove(), Math.round(+v / 5) * 5));
+    if ((c.surprisedTurn || c.noMove) && n > c.moveUsed) {
+      toast(c.surprisedTurn ? "Surprised — you can't move this turn" : 'Steady Aim: no movement this turn');
+      return render();
+    }
+    c.flags.difficult = false;
+    c.moves.push({ cost: n - c.moveUsed });
+    c.moveUsed = n;
     render();
   },
   edition(e) {
@@ -18234,6 +18326,14 @@ Object.assign(ACT, {
     } catch (e) {}
     render();
     toast(DICE ? 'Digital dice on: tap Roll on an attack' : 'Digital dice off: roll your own');
+  },
+  shortTog() {
+    SHORT = !SHORT;
+    try {
+      localStorage.setItem('initiative-short', SHORT ? '1' : '0');
+    } catch (e) {}
+    render();
+    toast(SHORT ? 'Short lists: tap a name for the full text' : 'Full text everywhere');
   }
 });
 
