@@ -23,7 +23,7 @@
   --page:#050507; --bg:#0F0E14; --card:#18161F; --card2:#201D29; --sheet:#141219; --pop:#221E2B;
   --edge:#29262F; --edge2:#2F2B39; --edge3:#3A3545; --fill:#25222D;
   --txt:#EFEAF4; --mut:#A39CB0; --dim:#5E586A; --body2:#D9D3E2;
-  --trim:#D9DDE6; --ok:#3fcf8e; --warn:#f2b84b; --bad:#f2545b; --crit:#4fd1a5; --rx:#8fb6ff;
+  --cA:#4FCB82; --cB:#F29B45; --cR:#B49CFF; --trim:#D9DDE6; --ok:#3fcf8e; --warn:#f2b84b; --bad:#f2545b; --crit:#4fd1a5; --rx:#8fb6ff;
   --wash:rgba(255,255,255,.08); --wash2:rgba(255,255,255,.12); --wash3:rgba(255,255,255,.25);
   --scrim:rgba(0,0,0,.6); --shade:rgba(0,0,0,.6); --glow:1;
   --r:18px;
@@ -33,7 +33,7 @@
   --page:#E6DCC5; --bg:#F3ECDC; --card:#FBF7EC; --card2:#F6EFDD; --sheet:#F8F2E4; --pop:#FFFCF3;
   --edge:#E0D2AF; --edge2:#D9C9A3; --edge3:#C5B286; --fill:#EDE3CB;
   --txt:#2A3328; --mut:#5C6356; --dim:#8C8E80; --body2:#3A4237;
-  --trim:#C79B3B; --ok:#1F8A5B; --warn:#A8650F; --bad:#C2353D; --crit:#1C8A6A; --rx:#3B63B5;
+  --cA:#1E8A4C; --cB:#B9600F; --cR:#7048C2; --trim:#C79B3B; --ok:#1F8A5B; --warn:#A8650F; --bad:#C2353D; --crit:#1C8A6A; --rx:#3B63B5;
   --wash:rgba(70,50,15,.06); --wash2:rgba(70,50,15,.13); --wash3:rgba(70,50,15,.28);
   --scrim:rgba(45,35,15,.35); --shade:rgba(90,65,20,.22); --glow:0;
 }
@@ -128,10 +128,20 @@ input,textarea{font:inherit;color:var(--txt)}
 .uagrid button{padding:12px 6px;border-radius:12px;background:var(--card2);border:1px solid var(--edge2);font-weight:700;font-size:14px;color:var(--txt)}
 .uagrid button.off{opacity:.45}
 .cost{font-size:11.5px;font-weight:800;letter-spacing:.06em;padding:3px 7px;border-radius:6px;text-transform:uppercase;white-space:nowrap}
-.cost.A{background:var(--soft);color:var(--acct);border:1px solid var(--line)}
-.cost.B{background:rgba(242,184,75,.12);color:var(--warn)}
-.cost.R{background:rgba(120,170,255,.12);color:var(--rx)}
+.cost{display:inline-flex;align-items:center;gap:5px}
+.cost.A{background:color-mix(in srgb,var(--cA) 13%,transparent);color:var(--cA)}
+.cost.B{background:color-mix(in srgb,var(--cB) 14%,transparent);color:var(--cB)}
+.cost.R{background:color-mix(in srgb,var(--cR) 14%,transparent);color:var(--cR)}
 .cost.F,.cost.I,.cost.O{background:var(--fill);color:var(--mut)}
+/* the shapes: Action ●, Bonus ▲, Reaction ◆, everything else ✦ */
+.shp{display:inline-block;width:9px;height:9px;flex:none;background:currentColor;border-radius:50%}
+.cost.B .shp,.shp.B{border-radius:0;clip-path:polygon(50% 4%,100% 96%,0 96%);width:10px;height:10px}
+.cost.R .shp,.shp.R{border-radius:1px;transform:rotate(45deg) scale(.82)}
+.cost.F .shp,.cost.I .shp,.cost.O .shp{border-radius:0;clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%)}
+.shp.A{color:var(--cA)}.shp.B{color:var(--cB)}.shp.R{color:var(--cR)}
+.chip .shp{width:10px;height:10px;margin-right:6px}.chip .shp.B{width:11px;height:11px}
+.chip.used .shp{color:var(--dim)}
+.dn{font-weight:800;color:var(--txt);white-space:nowrap}
 .use{flex:none;padding:9px 14px;border-radius:11px;background:var(--acc);color:var(--ink);font-weight:800;font-size:14px}
 .use.sec2{background:var(--card2);color:var(--txt);border:1px solid var(--edge2)}
 .stepper{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
@@ -480,6 +490,15 @@ body.hasroll #rollbg{opacity:1;pointer-events:auto}
 #roll .rrow .crit{color:var(--crit)!important}#roll .rrow .fumble{color:var(--warn)!important}
 #roll .rrow.miss{opacity:.45}#roll .rrow.miss b{color:var(--mut);font-size:14px}
 #roll .rbtns .btn{white-space:nowrap;padding-left:10px;padding-right:10px;gap:6px}
+
+/* the roll card's way forward */
+#roll .rnext{width:100%;margin-top:10px;min-height:46px;font-size:15px;justify-content:center;gap:6px}
+#roll .rnext:not(.pri){background:transparent;color:var(--txt)}
+#roll .rnext .arr{font-size:20px;line-height:1;margin-top:-2px}
+/* End Turn calls you when there's nothing left */
+.btn.pri.go{animation:goglow 1.8s ease-in-out infinite}
+@keyframes goglow{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 28%,transparent),0 10px 30px -10px var(--acc)}}
+@media (prefers-reduced-motion:reduce){.btn.pri.go{animation:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 35%,transparent)}}
 </style>
 </head>
 <body>
@@ -3872,7 +3891,8 @@ function speedNote() {
 const totalMove = () => (C().noMove ? 0 : effSpeed() + C().dash);
 const moveLeft = () => Math.max(0, totalMove() - C().moveUsed);
 const COST = { A: 'Action', B: 'Bonus', R: 'Reaction', F: 'Free', I: 'Object', O: 'Special' };
-const costTag = t => `<span class="cost ${t}">${COST[t] || t}</span>`;
+// each cost has its own colour and shape (circle, triangle, diamond, star), so it reads at a glance and without colour
+const costTag = t => `<span class="cost ${t}"><i class="shp"></i>${COST[t] || t}</span>`;
 function resOK(r, step = 1) {
   return !r || (CH().res[r] && CH().res[r].cur >= step);
 }
@@ -4891,6 +4911,11 @@ function bonusOpts() {
     ...items().filter(i => i.t === 'B' && i.q > 0)
   ];
 }
+// nothing left to do this turn: no action, no usable bonus, no movement, no attacks
+function turnDone() {
+  const c = C();
+  return !c.action && !(c.bonus && bonusOpts().filter(usableNow).length) && !moveLeft() && !c.attacksLeft && !c.flags.hasteAct;
+}
 function leftSummary() {
   const c = C(),
     l = [];
@@ -4923,7 +4948,7 @@ function leftSummary() {
   if (S.cond.exhaust >= 3 && is14('exhaust')) warn.push('Exhaustion 3+: disadvantage on attacks and saves.');
   if (S.cond.grappled && !is14('grappled'))
     warn.push('Grappled: disadvantage on attacks against anyone but the grappler.');
-  const done = !c.action && !(c.bonus && nb) && !moveLeft() && !c.attacksLeft && !c.flags.hasteAct;
+  const done = turnDone();
   if (done)
     return `<div class="card"><div style="font-weight:800">Nothing left — end your turn</div>${warn.map(w => `<div class="sm" style="color:var(--warn);margin-top:6px">${w}</div>`).join('')}</div>`;
   if (!l.length && !warn.length) return '';
@@ -5003,13 +5028,13 @@ function turnView() {
   ${condCard()}${c.status.length || c.held.length || S.cond.prone || condList().length || S.rage ? `<div class="status">${S.rage ? `<span class="tag a">Raging · +${rageDmg()} STR damage · resist B/P/S${is14('rage') ? ` · round ${S.rage.rounds}/10` : ''}</span>` : ''}${S.cond.prone ? `<button class="tag warn" style="border:0" data-act="use" data-arg="xstand">Prone · tap to stand up (${Math.floor((S.ws ? beast().sp.walk || 0 : CH().speed) / 2)} ft)</button>` : ''}${condTags()}${c.status.map(s => `<span class="tag a">${esc(s)}</span>`).join('')}${c.held.length ? `<span class="tag warn">${c.held.length} held action</span>` : ''}</div>` : ''}
   <div style="margin-top:12px">${leftSummary()}</div>
   ${petStrip('turn')}
-  <div class="dock"><div class="row">${hist.length ? `<button class="btn" style="width:auto;padding:15px 16px" data-act="undo" aria-label="Undo">↺</button>` : ''}<button class="btn endc" data-act="endCombatAsk">End combat</button><button class="btn pri" data-act="endTurn">End Turn</button></div></div>`
+  <div class="dock"><div class="row">${hist.length ? `<button class="btn" style="width:auto;padding:15px 16px" data-act="undo" aria-label="Undo">↺</button>` : ''}<button class="btn endc" data-act="endCombatAsk">End combat</button><button class="btn pri ${turnDone() ? 'go' : ''}" data-act="endTurn">End Turn</button></div></div>`
   );
 }
 function chip(k, label) {
   const on = C()[k],
     w = spentOn(k);
-  return `<button class="chip ${on ? '' : 'used'}" data-act="toggleEcon" data-arg="${k}"><b><span class="dot"></span>${label}</b><span>${on ? 'Available' : esc(w || 'Used')}</span></button>`;
+  return `<button class="chip ${on ? '' : 'used'}" data-act="toggleEcon" data-arg="${k}"><b><i class="shp ${{ action: 'A', bonus: 'B', reaction: 'R' }[k]}"></i>${label}</b><span>${on ? 'Available' : esc(w || 'Used')}</span></button>`;
 }
 function tile(act, ic, t, sub, off) {
   return `<button class="tile ${off ? 'off' : ''}" data-act="${act}"><div class="ic">${ic}</div><div><b>${t}</b><div class="sub">${sub}</div></div></button>`;
@@ -5088,7 +5113,8 @@ function hl(html) {
       '<span class="ab">$1</span>$2'
     );
 }
-const eh = t => hl(esc(t));
+// dice amounts ("2d4 + 3") are the other thing players look for
+const eh = t => hl(esc(t)).replace(/\b(\d+d\d+(?:\s?[+−-]\s?(?:\d+(?!d)|<span class="ab">[A-Z]{3}<\/span>))?)/g, '<span class="dn">$1</span>');
 // a spell's later-turn attack, drawn like a weapon attack so it reads the same way
 function atkItem(o) {
   const c = C(),
@@ -6688,7 +6714,7 @@ function menuSheet() {
   <p class="sm mut" style="margin-top:16px;text-align:center">Initiative · beta ${APP_VERSION} · ${APP_BUILT}<br>Your character is kept on this device.</p>`;
 }
 const APP_VERSION = '0.9',
-  APP_BUILT = '26 Nov 2026';
+  APP_BUILT = '3 Dec 2026';
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 // feedback leaves through the phone's own share menu (text, mail, group chat): nothing about anyone is stored in the app
 let FB = '';
@@ -17746,9 +17772,9 @@ function spellShow(enter) {
   const btns = !DICE
     ? ''
     : R.k === 'atk'
-      ? `<button class="btn" onclick="spHit()">${I.dice || ''} ${R.toHit || (R.rows && R.rows[0].toHit) ? 'Reroll hit' : 'Roll to hit'}</button><button class="btn pri" onclick="spDmg()">${I.dice || ''} ${rolled ? 'Reroll damage' : 'Roll damage'}</button>`
+      ? `<button class="btn" onclick="spHit()">${I.dice || ''} ${R.toHit || (R.rows && R.rows[0].toHit) ? 'Reroll hit' : 'Roll to hit'}</button><button class="btn ${rolled ? '' : 'pri'}" onclick="spDmg()">${I.dice || ''} ${rolled ? 'Reroll damage' : 'Roll damage'}</button>`
       : parts.length
-        ? `<button class="btn ${rolled && (R.k === 'heal' || R.k === 'temp') ? '' : 'pri'}" onclick="spDmg()">${I.dice || ''} ${rolled ? 'Roll again' : rollWord}</button>${rolled && (R.k === 'heal' || R.k === 'temp') ? `<button class="btn pri" ${R.applied ? 'disabled' : ''} onclick="spApplyHp()">${R.applied ? '✓ Added' : R.self ? 'Add to my HP' : 'It\'s me: add to HP'}</button>` : ''}`
+        ? `<button class="btn ${rolled ? '' : 'pri'}" onclick="spDmg()">${I.dice || ''} ${rolled ? 'Roll again' : rollWord}</button>${rolled && (R.k === 'heal' || R.k === 'temp') ? `<button class="btn pri" ${R.applied ? 'disabled' : ''} onclick="spApplyHp()">${R.applied ? '✓ Added' : R.self ? 'Add to my HP' : 'It\'s me: add to HP'}</button>` : ''}`
         : '';
   const notes = R.notes
     .map((n, i) => {
@@ -17776,7 +17802,8 @@ function spellShow(enter) {
   ${DICE && modes.length ? `<div class="rmode" onclick="event.stopPropagation()">${modes.join('')}</div>` : ''}
   ${btns ? `<div class="rbtns" onclick="event.stopPropagation()">${btns}</div>` : ''}
   ${notes ? `<div class="rnotes">${notes}</div>` : ''}
-  ${tot}`;
+  ${tot}
+  ${rollFoot(!!rolled, rolled && (R.k === 'heal' || R.k === 'temp') && !R.applied)}`;
   r.classList.toggle('dice', DICE);
   if (enter) {
     r.classList.remove('on');
@@ -17923,7 +17950,8 @@ function rollCard(m) {
   if (!x) return false;
   const dt = x[4].trim(),
     dm = dt.match(/^([\dd+\-−\s]+?)(?:\s+([^\d].*))?$/i),
-    lines = (x[5] || '').split('<br>').filter(l => plain(l));
+    // "1 attack left" is on the card's own button now
+    lines = (x[5] || '').split('<br>').filter(l => plain(l) && !/^\d+ attacks? left$/.test(plain(l)));
   const f = condFx(),
     a = f.atkAdv.length,
     di = f.atkDis.length;
@@ -18066,7 +18094,7 @@ function rollShow(enter) {
         ]
           .map(([k, l]) => `<button class="${R.mode === k ? 'on' : ''}" onclick="rollMode('${k}')">${l}</button>`)
           .join('')}<button class="${R.crit ? 'on crit' : ''}" onclick="rollCrit()">Critical</button></div>
-  <div class="rbtns" onclick="event.stopPropagation()"><button class="btn" onclick="rollHit()">${I.dice || ''} ${R.toHit ? 'Reroll hit' : 'Roll to hit'}</button><button class="btn pri" onclick="rollDmg()">${I.dice || ''} ${R.dmg ? 'Reroll damage' : R.notes.some(n => n.ex && n.ex.auto && !n.ex.critOnly) ? 'Roll all damage' : 'Roll damage'}</button></div>`
+  <div class="rbtns" onclick="event.stopPropagation()"><button class="btn" onclick="rollHit()">${I.dice || ''} ${R.toHit ? 'Reroll hit' : 'Roll to hit'}</button><button class="btn ${R.dmg ? '' : 'pri'}" onclick="rollDmg()">${I.dice || ''} ${R.dmg ? 'Reroll damage' : R.notes.some(n => n.ex && n.ex.auto && !n.ex.critOnly) ? 'Roll all damage' : 'Roll damage'}</button></div>`
       : ''
   }
   ${notes ? `<div class="rnotes">${notes}</div>` : ''}
@@ -18078,7 +18106,8 @@ function rollShow(enter) {
           const L = R.notes.filter((n, i) => n.ex && n.ex.auto && !n.ex.critOnly && !R.off[i]);
           return L.length ? `<div class="rtotal sum">All together <b>${esc(sumExpr([R.dice, ...L.map(n => n.ex.expr)]))}</b><small>${esc(R.dice)} + ${L.map(n => esc(n.ex.label.replace(/:\s*\+?/, ' '))).join(' + ')}${R.crit ? ' · critical: double the dice' : ''}</small></div>` : '';
         })()
-  }`;
+  }
+  ${rollFoot(!!(R.dmg || exTotal))}`;
   r.classList.toggle('dice', DICE);
   if (enter) {
     r.classList.remove('on');
@@ -18088,6 +18117,19 @@ function rollShow(enter) {
   }
   r.classList.add('on');
   document.body.classList.add('hasroll');
+}
+// the card's way forward: on to your next attack, or back to your turn, rolled or not
+function rollFoot(rolled, hold) {
+  const c = C(),
+    more = c.phase === 'turn' && c.attacksLeft > 0 && RC && !RC.sp,
+    label = more ? `Next attack · ${c.attacksLeft} left` : rolled ? 'Done' : DICE ? 'Continue without rolling' : 'Continue';
+  return `<button class="btn rnext ${rolled && !hold ? 'pri' : ''}" onclick="event.stopPropagation();rollNext(${more})">${label}<span class="arr">›</span></button>`;
+}
+function rollNext(stay) {
+  rollClose();
+  // with an attack left you stay where your weapons are; otherwise back to the turn, where the next step shows
+  if (!stay && sheetFn) closeSheet();
+  render();
 }
 function rollClose() {
   RC = null;
