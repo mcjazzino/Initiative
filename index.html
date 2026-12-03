@@ -6793,7 +6793,7 @@ function resStrip() {
     fam = !pn && typeof canFamiliar === 'function' && canFamiliar(),
     pet = pn || fam ? `<button class="rs petbtn" data-act="pets">${MI.paw}<b>Companions</b>${pn ? ' ' + pn : ''}</button>` : '';
   if (!sl.length && !R.length) return pet ? `<div class="resstrip">${pet}</div>` : '';
-  const slots = sl.length ? `<span class="rs"><b>Slots</b> ${sl.map(([k, x]) => `<span class="${x.max - x.used ? '' : 'out'}"><i>${k === 'P' ? 'Pact' : 'L' + k}</i> ${x.max - x.used}</span>`).join('<i> · </i>')}</span>` : '';
+  const slots = sl.length ? `<span class="rs"><b>Spell Slots</b> ${sl.map(([k, x]) => `<span class="${x.max - x.used ? '' : 'out'}"><i>${k === 'P' ? 'Pact' : 'L' + k}</i> ${x.max - x.used}</span>`).join('<i> · </i>')}</span>` : '';
   return `<div class="resstrip"><button class="rsbtn" data-act="resOpen" aria-label="Spell slots and resources">${slots}${R.map(x => `<span class="rs ${x.cur ? '' : 'out'}"><b>${esc(resName(x.k))}</b> ${x.cur}/${x.max}</span>`).join('')}</button>${pet}</div>`;
 }
 function resSheet() {
