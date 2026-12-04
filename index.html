@@ -505,7 +505,7 @@ body.hasroll #rollbg{opacity:1;pointer-events:auto}
 .item .d.hint{display:none}
 
 /* spells: jump to a level */
-.filters.lvls{align-items:center;margin-top:-2px}.filters.lvls .xs{margin-right:2px}
+.filters.lvls{align-items:center;margin-top:8px}.filters.lvls .xs{margin-right:2px}
 /* spell slots and resources, up front */
 .resstrip{display:flex;gap:6px;width:100%;overflow-x:auto;scrollbar-width:none;margin:0 0 10px;padding:2px 0;text-align:left}
 .resstrip::-webkit-scrollbar{display:none}
@@ -548,6 +548,11 @@ body.hasroll #rollbg{opacity:1;pointer-events:auto}
 .pcount{font-weight:800;font-variant-numeric:tabular-nums}.pcount.over{color:var(--warn)}
 .prow.off>span:first-child{opacity:.6}.pdel{padding:4px 6px}
 .toggle.prow{padding-top:7px;padding-bottom:7px;min-height:0}
+/* spacing pass: one rhythm (8 between list items, 10–12 between cards, 18 before a section) */
+.econ+.resstrip{margin-bottom:12px}
+.backlink+.card,.backlink+.xs.sec{margin-top:4px}
+.edbadge.edit{color:var(--txt)}
+.react+.resstrip{margin-top:12px}
 </style>
 </head>
 <body>
@@ -2998,11 +3003,10 @@ function colSheet() {
   <div class="xs sec">Easier to read</div>
   <div class="toggle"><span>Readable text<small class="sm mut" style="display:block;font-weight:500;margin-top:2px">Your phone's own plain letters instead of the decorative capitals, a little more space</small></span><button class="sw ${A11Y.read ? 'on' : ''}" data-act="a11y" data-arg="read" aria-pressed="${!!A11Y.read}" aria-label="Readable text"></button></div>
   <div class="toggle"><span>High contrast<small class="sm mut" style="display:block;font-weight:500;margin-top:2px">Darker text, sharper edges, clearer greyed-out buttons</small></span><button class="sw ${A11Y.hc ? 'on' : ''}" data-act="a11y" data-arg="hc" aria-pressed="${!!A11Y.hc}" aria-label="High contrast"></button></div>
-  <div class="sm" style="font-weight:700;margin:12px 0 8px">Text size</div>
+  <div class="xs sec">Text size</div>
   <div class="seg" style="grid-template-columns:1fr 1fr 1fr">${Object.entries(SIZES)
     .map(([k, [n, f]]) => `<button class="${A11Y.size === k ? 'on' : ''}" data-act="a11y" data-arg="size|${k}"><span style="font-size:${Math.round(15 * f)}px">${n}</span></button>`)
     .join('')}</div>
-  <p class="sm mut" style="line-height:1.5;margin:10px 0 0">Actions, Bonus Actions and Reactions also differ in shape (● ▲ ◆), so you never need colour alone to tell them apart.</p>
   <div class="xs sec">Colour</div>
   <p class="sm mut" style="line-height:1.5;margin:4px 0 12px">Pick the colour the app uses for buttons and highlights. By default it follows your class (and blends the colours for a multiclass). Saved on this device.</p>
   <div class="swgrid">${COLS.map(
@@ -3015,7 +3019,8 @@ function colSheet() {
               .join(',')})`
           : (CLS[S.char.cls] || CLS.wizard).c)
       }"></i><span class="xs">${esc(n)}</span></button>`
-  ).join('')}</div>`;
+  ).join('')}</div>
+  <p class="sm mut" style="line-height:1.5;margin:12px 0 0">Actions, Bonus Actions and Reactions also differ in shape (● ▲ ◆), so you never need colour alone to tell them apart.</p>`;
 }
 // while the builder is open, the colour follows the class you're picking there: the app has heard you
 function builderKeys() {
@@ -4955,7 +4960,7 @@ function homeView() {
   <div class="hero"><div class="badge">${esc(ch.name[0])}</div>
    <button class="display" style="font-size:calc(26px * var(--fs,1));font-weight:700;background:none;border:0;color:inherit;padding:0" data-act="rename" title="Rename">${esc(ch.name)}${ch.build ? '' : ' <span class="mut" style="font-size:calc(13px * var(--fs,1))">✎</span>'}</button>
    <div class="mut" style="margin-top:4px">${ch.species ? esc(ch.species) + ' · ' : ''}${clsList() ? `Level ${ch.level} · ${clsLine(ch)}` : ch.multi ? `Level ${ch.level} · ${esc(ch.multi)}` : `Level ${ch.level} ${CLS[ch.cls].n}`}${ch.sub ? ' · ' + esc(ch.sub) : ''}</div>${clsBar()}
-   <div class="row" style="justify-content:center;margin-top:10px;gap:6px">${edBadge()}${ch.build ? `<button class="pill" data-act="hbEdit">✎ Edit character</button>` : ''}</div>
+   <div class="row" style="justify-content:center;margin-top:10px;gap:6px">${edBadge()}${ch.build ? `<button class="edbadge edit" data-act="hbEdit">✎ <span>Edit character</span></button>` : ''}</div>
    <div class="row" style="justify-content:center;margin-top:12px">${vitals()}</div>
    ${S.dying ? `<div style="margin-top:12px;text-align:left">${dyingPanel()}</div>` : ''}
    ${ch.source === 'ddb' && sheetNotes().length ? `<div style="margin-top:10px"><button class="tag warn" data-act="notesOpen" style="border:0">${sheetNotes().length} rules note${sheetNotes().length > 1 ? 's' : ''} from your sheet</button></div>` : ''}
@@ -5135,7 +5140,7 @@ function offView() {
       `<div class="row between" style="margin-top:12px"><span class="xs mut">${c.round ? `Round ${c.round} · ` : ''}Waiting for your turn</span>${edBadge()}</div>`
     ) +
     `${S.dying ? `<div style="margin-top:12px">${dyingPanel()}</div>` : ''}
-  <button class="react ${c.reaction ? '' : 'used'}" style="margin-top:14px;width:100%;display:block" data-act="toReactions">
+  <button class="react ${c.reaction ? '' : 'used'}" style="margin-top:12px;width:100%;display:block" data-act="toReactions">
    <div class="ring">${I.shield}</div>
    <div class="display" style="font-size:calc(20px * var(--fs,1));font-weight:700">${c.reaction ? 'Reaction Ready' : 'Reaction Used'}</div>
    <div class="sm mut" style="margin-top:4px">${c.reaction ? `You can respond once before your next turn${nR ? ` · <b style="color:var(--acct)">${c.held.length ? 'see held actions & ' : ''}${nR} option${nR > 1 ? 's' : ''} below ↓</b>` : ''}` : `${spentOn('reaction') === 'Surprised' ? 'Surprised — no reactions until your first turn ends' : `Used on ${esc(spentOn('reaction') || 'a reaction')} · back at the start of your turn`}`}</div>
@@ -6846,7 +6851,7 @@ function menuSheet() {
   ].join('');
   const app = [
     mrow('colOpen', '<i class="cdot"></i>', 'Appearance', `${LOOKS[myLook]} · ${esc(myCol ? (COLS.find(x => x[1] === myCol) || ['Class colour'])[0] : 'class colour')}`),
-    mrow('shortTog', MI.note, 'Short lists', SHORT ? 'On · tap a name for the full text' : 'Off · full text everywhere'),
+    mrow('shortTog', MI.note, 'Short lists', SHORT ? 'On' : 'Off'),
     mrow('fbOpen', MI.chat, 'Send feedback'),
     mrow('aboutOpen', MI.info, 'About this beta')
   ].join('');
@@ -18761,7 +18766,7 @@ function rollShow(enter) {
         ]
           .map(([k, l]) => `<button class="${R.mode === k ? 'on' : ''}" onclick="rollMode('${k}')">${l}</button>`)
           .join('')}<button class="${R.crit ? 'on crit' : ''}" onclick="rollCrit()">Critical</button></div>
-  <div class="rbtns" onclick="event.stopPropagation()"><button class="btn" onclick="rollHit()">${I.dice || ''} ${R.toHit ? 'Reroll hit' : 'Roll to hit'}</button><button class="btn ${R.dmg ? '' : 'pri'}" onclick="rollDmg()">${I.dice || ''} ${R.dmg ? 'Reroll damage' : R.notes.some(n => n.ex && n.ex.auto && !n.ex.critOnly) ? 'Roll all damage' : 'Roll damage'}</button></div>`
+  <div class="rbtns" onclick="event.stopPropagation()"><button class="btn ${R.toHit ? '' : 'pri'}" onclick="rollHit()">${I.dice || ''} ${R.toHit ? 'Reroll hit' : 'Roll to hit'}</button><button class="btn ${R.toHit && !R.dmg ? 'pri' : ''}" onclick="rollDmg()">${I.dice || ''} ${R.dmg ? 'Reroll damage' : R.notes.some(n => n.ex && n.ex.auto && !n.ex.critOnly) ? 'Roll all damage' : 'Roll damage'}</button></div>`
       : ''
   }
   ${notes ? `<div class="rnotes">${notes}</div>` : ''}
