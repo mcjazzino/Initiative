@@ -541,6 +541,12 @@ body.hasroll #rollbg{opacity:1;pointer-events:auto}
 /* wrap rather than scroll, so nothing hides past the edge */
 .resstrip{flex-wrap:wrap;overflow:visible}
 .resstrip .rsbtn{flex-wrap:wrap;flex:0 1 auto}
+/* prepare spells */
+.prepbtn{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 10px;text-align:left}.prepbtn>span:first-child{font-weight:800}.prepbtn .sm{margin-left:auto}.prepbtn .arr{margin-left:4px}
+.prepnudge{display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;text-align:left;border-color:var(--acct)}.prepnudge .arr{margin-left:auto}.prepnudge svg{width:18px;height:18px;flex:none}
+.prephead+.prephead{border-top:1px solid var(--edge);margin-top:10px;padding-top:10px}
+.pcount{font-weight:800;font-variant-numeric:tabular-nums}.pcount.over{color:var(--warn)}
+.prow.off>span:first-child{opacity:.6}.pdel{padding:4px 6px}
 </style>
 </head>
 <body>
@@ -4956,6 +4962,7 @@ function homeView() {
   <div style="margin-top:18px"><button class="startbtn" data-act="startTurn">Start Combat Turn</button></div>
   <button class="btn ghost" style="margin-top:10px" data-act="waitTurn">${I.hour} Not my turn yet</button>
   ${S.dying ? '' : `<div class="restrow"><button class="btn ghost" data-act="restSheet">${I.hour} Short Rest</button><button class="btn ghost" data-act="rest" data-arg="long">${MI.moon} Long Rest</button></div>`}
+  ${S.prepNudge && !S.dying ? `<button class="btn prepnudge" data-act="prepOpen">${I.spark} New day: change your prepared spells<span class="arr">›</span></button>` : ''}
   <div style="margin-top:10px">${resStrip()}</div>
   <details class="rcat setup" style="margin-top:20px" ${ch.source === 'demo' || SETUP_OPEN ? 'open' : ''} ontoggle="SETUP_OPEN=this.open"><summary><span class="cclbl">${I.swap} Change character</span><span class="sm mut">${src}</span></summary>
   ${shelfCard()}
@@ -5856,7 +5863,16 @@ function spellsSheet() {
   const scl = ch.sc
     ? `${innate ? '<div class="banner" style="margin-bottom:8px">Innate Sorcery: +1 to your spell save DC and advantage on Sorcerer spell attack rolls.</div>' : ''}<div class="row" style="gap:8px;margin-bottom:10px"><div class="statbox"><span>Save DC</span><b>${ch.sc.dc + (innate ? 1 : 0)}</b></div><div class="statbox"><span>Spell attack</span><b>+${ch.sc.atk}</b></div><div class="statbox"><span>Ability</span><b>${ch.sc.ab}</b></div></div>`
     : '';
-  return `${scl}${S.ws ? '<div class="banner" style="margin-bottom:10px">You can\'t cast spells in beast form. You can keep concentrating on a spell you cast before you changed.</div>' : ''}${
+  const bc = bookClasses(),
+    prepBtn = bc.length
+      ? `<button class="btn prepbtn" data-act="prepOpen"><span>${bc.some(c => c.when !== 'lvl') ? 'Prepare spells' : 'Your spells'}</span><span class="sm mut">${bc
+          .map(c => {
+            const mx = bookMax(c);
+            return (bc.length > 1 ? c.n + ' ' : '') + bookCount(c, bc) + (mx != null ? '/' + mx : '');
+          })
+          .join(' · ')}${(CH().book || []).length ? ` · ${CH().book.length} not prepared` : ''}</span><span class="arr">›</span></button>`
+      : '';
+  return `${scl}${prepBtn}${S.ws ? '<div class="banner" style="margin-bottom:10px">You can\'t cast spells in beast form. You can keep concentrating on a spell you cast before you changed.</div>' : ''}${
     keys.length
       ? `<div class="card"><div class="xs mut" style="margin-bottom:10px">Spell slots · tap to adjust</div><div class="slots">${keys
           .map(k => {
@@ -6839,7 +6855,7 @@ function menuSheet() {
   <p class="sm mut" style="margin-top:16px;text-align:center">Initiative · beta ${APP_VERSION} · ${APP_BUILT}<br>Your character is kept on this device.</p>`;
 }
 const APP_VERSION = '0.9',
-  APP_BUILT = '3 Dec 2026';
+  APP_BUILT = '4 Dec 2026';
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 // feedback leaves through the phone's own share menu (text, mail, group chat): nothing about anyone is stored in the app
 let FB = '';
@@ -7964,6 +7980,7 @@ function parseDDB(raw) {
       conc: !!df.concentration,
       d: short(df.snippet || df.description),
       smite: /^Divine Smite$/i.test(df.name),
+      always: !!s.alwaysPrepared || undefined,
       full: paras(df.description),
       facts: spellFacts(df, s, L)
     };
@@ -8745,6 +8762,7 @@ function importBloodHunter(X) {
 
 /* ---------- actions ---------- */
 function startTurn() {
+  S.prepNudge = false;
   const c = C(),
     first = c.phase === 'idle' || (c.phase === 'off' && c.round === 0);
   c.round = c.phase === 'idle' ? 1 : c.round + 1;
@@ -10746,6 +10764,7 @@ const ACT = {
       if (ch.resourceful) ch.insp = true;
       if (isDiv()) ch.portent = [];
       if (S.cond.exhaust) S.cond.exhaust--;
+      S.prepNudge = bookNudge();
     }
     if (type === 'short') closeSheet();
     toast(
@@ -10780,6 +10799,9 @@ const ACT = {
         );
         ch.spells.push(...add);
         if (add.length) kept.push(`${add.length} added spell${add.length > 1 ? 's' : ''}`);
+        // spells you had that the sheet didn't send (not prepared there) wait in your spellbook
+        const bk = bookMerge(old, ch);
+        if (bk) kept.push(`spellbook (${bk} not prepared)`);
         let n = 0;
         (old.items || [])
           .filter(x => x.custom && x.t)
@@ -16025,6 +16047,15 @@ function hbApply(B, keepFight) {
       if (n) n.cur = Math.max(0, Math.min(n.max, n.max - ((r.max || 0) - (r.cur || 0))));
     });
     ch.spells.push(...(old.spells || []).filter(x => x.added && !ch.spells.some(y => y.n === x.n)));
+    // spells you switched off for today stay switched off
+    if ((old.book || []).length) {
+      const was = new Set(old.book.map(x => x.n.toLowerCase()));
+      ch.book = [];
+      ch.spells = ch.spells.filter(x => (was.has(x.n.toLowerCase()) && !bookLocked(x) ? (ch.book.push(x), false) : true));
+      old.book.forEach(x => {
+        if (!ch.book.some(y => y.n === x.n) && !ch.spells.some(y => y.n === x.n)) ch.book.push(x);
+      });
+    }
     ch.feats.push(...(old.feats || []).filter(x => x.custom && !x.hid));
     ch.items = [
       ...ch.items.filter(i => !(old.items || []).some(o => o.n === i.n)),
@@ -16522,7 +16553,6 @@ const PG = {
       'Cure Wounds',
       'Divine Favor',
       'Searing Smite',
-      'Misty Step',
       'Aid',
       'Branding Smite',
       'Revivify',
@@ -16698,6 +16728,7 @@ function pgApply(k, L, name) {
     B = pregen(k, L, name, ed);
   if (!B) return false;
   hbApply(B, false);
+  bookTrim();
   return true;
 }
 function renameSheet() {
@@ -17501,6 +17532,437 @@ Object.assign(ACT, {
     return r;
   };
 })();
+
+/* ---------- your spellbook: the spells you have, and which ones are prepared today ----------
+   ch.spells holds what you can cast right now; ch.book holds the spells you have but didn't prepare.
+   Preparing moves a spell from the book to ch.spells, so nothing else in the app has to know. */
+
+// which class lists each library spell is on (5e 2014 lists with the Tasha's additions, checked against
+// dnd5e.wikidot.com). B Bard, C Cleric, D Druid, P Paladin, R Ranger, S Sorcerer, K Warlock, W Wizard, A Artificer
+const SPCL = {
+  "absorb elements": "DWRSA",
+  "alarm": "WRA",
+  "animal friendship": "DRB",
+  "armor of agathys": "K",
+  "bane": "CB",
+  "bless": "CP",
+  "burning hands": "WS",
+  "charm person": "DWBSK",
+  "chromatic orb": "WS",
+  "command": "CPB",
+  "compelled duel": "P",
+  "cure wounds": "CDPRBA",
+  "detect magic": "CDWPRBSA",
+  "disguise self": "WBSA",
+  "dissonant whispers": "B",
+  "divine favor": "P",
+  "divine smite": "P",
+  "ensnaring strike": "R",
+  "entangle": "DR",
+  "faerie fire": "DBA",
+  "false life": "WSA",
+  "feather fall": "WBSA",
+  "fog cloud": "DWRS",
+  "gift of alacrity": "W",
+  "goodberry": "DR",
+  "guiding bolt": "C",
+  "healing word": "CDB",
+  "hellish rebuke": "K",
+  "heroism": "PB",
+  "hex": "K",
+  "hunter's mark": "R",
+  "identify": "WBA",
+  "inflict wounds": "C",
+  "jump": "DWRSA",
+  "longstrider": "DWRBA",
+  "mage armor": "WS",
+  "magic missile": "WS",
+  "magnify gravity": "W",
+  "protection from evil and good": "CDWPK",
+  "ray of sickness": "WS",
+  "sanctuary": "CA",
+  "searing smite": "PR",
+  "shield": "WS",
+  "shield of faith": "CP",
+  "sleep": "WBS",
+  "speak with animals": "DRB",
+  "thunderous smite": "P",
+  "thunderwave": "DWBS",
+  "wrathful smite": "P",
+  "aid": "CPRBA",
+  "augury": "CDW",
+  "barkskin": "DR",
+  "blindness/deafness": "CWBS",
+  "blur": "WSA",
+  "branding smite": "P",
+  "calm emotions": "CB",
+  "darkness": "WSK",
+  "detect thoughts": "WBS",
+  "enhance ability": "CDWRBSA",
+  "find steed": "P",
+  "flaming sphere": "DWS",
+  "fortune's favor": "W",
+  "gentle repose": "CWP",
+  "gust of wind": "DWRS",
+  "heat metal": "DBA",
+  "hold person": "CDWBSK",
+  "immovable object": "W",
+  "invisibility": "WBSKA",
+  "lesser restoration": "CDPRBA",
+  "magic weapon": "WPRSA",
+  "mirror image": "WBSK",
+  "misty step": "WSK",
+  "moonbeam": "D",
+  "pass without trace": "DR",
+  "ray of enfeeblement": "WK",
+  "scorching ray": "WS",
+  "see invisibility": "WBSA",
+  "shatter": "WBSK",
+  "silence": "CRB",
+  "spider climb": "WSKA",
+  "spike growth": "DR",
+  "spiritual weapon": "C",
+  "suggestion": "WBSK",
+  "warding bond": "CP",
+  "web": "WSA",
+  "wristpocket": "W",
+  "zone of truth": "CPB",
+  "animate dead": "CW",
+  "aura of vitality": "CDP",
+  "beacon of hope": "C",
+  "bestow curse": "CWB",
+  "blink": "WSA",
+  "call lightning": "D",
+  "conjure animals": "DR",
+  "counterspell": "WSK",
+  "crusader's mantle": "P",
+  "dispel magic": "CDWPBSKA",
+  "elemental weapon": "DPRA",
+  "fear": "WBSK",
+  "fireball": "WS",
+  "fly": "WSKA",
+  "haste": "WSA",
+  "hunger of hadar": "K",
+  "hypnotic pattern": "WBSK",
+  "lightning bolt": "WS",
+  "mass healing word": "CB",
+  "nondetection": "WRB",
+  "plant growth": "DRB",
+  "protection from energy": "CDWRSA",
+  "pulse wave": "W",
+  "revivify": "CDPRA",
+  "sending": "CWB",
+  "sleet storm": "DWS",
+  "slow": "WBS",
+  "speak with dead": "CWB",
+  "spirit guardians": "C",
+  "vampiric touch": "WSK",
+  "wind wall": "DR",
+  "banishment": "CWPSK",
+  "death ward": "CP",
+  "dimension door": "WBSK",
+  "dominate beast": "DRS",
+  "freedom of movement": "CDRBA",
+  "grasping vine": "DR",
+  "gravity sinkhole": "W",
+  "greater invisibility": "WBS",
+  "guardian of faith": "C",
+  "ice storm": "DWS",
+  "polymorph": "DWBS",
+  "stoneskin": "DWRSA",
+  "wall of fire": "DWS",
+  "cone of cold": "DWS",
+  "destructive wave": "P",
+  "flame strike": "C",
+  "greater restoration": "CDRBA",
+  "hold monster": "WBSK",
+  "mass cure wounds": "CDB",
+  "scrying": "CDWBK",
+  "temporal shunt": "W",
+  "wall of force": "W",
+  "blade barrier": "C",
+  "chain lightning": "WS",
+  "disintegrate": "WS",
+  "gravity fissure": "W",
+  "harm": "C",
+  "heal": "CD",
+  "sunbeam": "CDWS",
+  "divine word": "C",
+  "finger of death": "WSK",
+  "fire storm": "CDS",
+  "tether essence": "W",
+  "dark star": "W",
+  "reality break": "W",
+  "ravenous void": "W",
+  "time ravage": "W"
+};
+// the 2024 Player's Handbook changed a few class lists (wargamer.com changelogs, checked per class)
+const SPCL24 = {
+  aid: '+D',
+  'greater restoration': '+P',
+  'dispel magic': '+R',
+  bane: '+K',
+  'detect magic': '+K',
+  'speak with animals': '+K',
+  shatter: '-K'
+};
+const SPCLN = { B: 'Bard', C: 'Cleric', D: 'Druid', P: 'Paladin', R: 'Ranger', S: 'Sorcerer', K: 'Warlock', W: 'Wizard', A: 'Artificer' };
+const CLSP = Object.fromEntries(Object.entries(SPCLN).map(([k, v]) => [v, k]));
+function spClassLetters(n, ed) {
+  const k = String(n || '').toLowerCase();
+  let t = SPCL[k] || '';
+  const ch = ed !== '2014' && SPCL24[k];
+  if (ch) t = ch[0] === '+' ? (t.includes(ch[1]) ? t : t + ch[1]) : t.replace(ch[1], '');
+  return t;
+}
+// 2024 Prepared Spells columns (D&D Beyond, 2024 Player's Handbook class tables)
+const PREP24 = {
+  Bard: [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22],
+  Cleric: [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22],
+  Druid: [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22],
+  Paladin: [2, 3, 4, 5, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15, 15],
+  Ranger: [2, 3, 4, 5, 6, 6, 7, 7, 9, 9, 10, 10, 11, 11, 12, 12, 14, 14, 15, 15],
+  Sorcerer: [2, 4, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22],
+  Warlock: [2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15],
+  Wizard: [4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 18, 19, 21, 22, 23, 24, 25]
+};
+const PREP14 = { Cleric: ['WIS', 1], Druid: ['WIS', 1], Wizard: ['INT', 1], Paladin: ['CHA', 2], Artificer: ['INT', 2] };
+const bookEd = () => (CH().edition === '2014' ? '2014' : '2024');
+// the classes that give you spells from a class list, with the list letter (Eldritch Knights and Arcane Tricksters use the wizard list)
+function bookClasses(ch) {
+  ch = ch || CH();
+  const ed = ch.edition === '2014' ? '2014' : '2024';
+  return (ch.classes || [])
+    .map(c => {
+      const third = /Eldritch Knight|Arcane Trickster/.test(c.sub || '') && ['Fighter', 'Rogue'].includes(c.n);
+      const L = third ? 'W' : CLSP[c.n];
+      if (!L) return null;
+      // no spells yet: a 2014 paladin or ranger at level 1, a third-caster before level 3
+      if ((third && c.lvl < 3) || (ed === '2014' && ['Paladin', 'Ranger'].includes(c.n) && c.lvl < 2)) return null;
+      return { ...c, L, when: bookWhen(c.n, ed, third) };
+    })
+    .filter(Boolean);
+}
+// when you can change your spells: 'any' after a long rest, 'one' after a long rest, 'lvl' when you gain a level, '' unsure
+function bookWhen(n, ed, third) {
+  if (third) return 'lvl';
+  if (ed === '2014') return PREP14[n] ? 'any' : 'lvl';
+  return { Cleric: 'any', Druid: 'any', Wizard: 'any', Paladin: 'one', Ranger: 'one', Bard: 'lvl', Sorcerer: 'lvl', Warlock: 'lvl' }[n] || '';
+}
+// how many spells the class prepares (null: the app doesn't know, so it shows the count only)
+function bookMax(c, ch) {
+  ch = ch || CH();
+  if (c.L === 'W' && c.n !== 'Wizard') return null;
+  if (ch.edition !== '2014') return PREP24[c.n] ? PREP24[c.n][Math.min(20, Math.max(1, c.lvl)) - 1] : null;
+  const p = PREP14[c.n];
+  if (!p || !ch.abil || ch.abil[p[0]] == null) return null;
+  return Math.max(1, Math.floor((ch.abil[p[0]] - 10) / 2) + Math.floor(c.lvl / p[1]));
+}
+// spells that are always there: cantrips, subclass and feature spells, items, feats, free casts
+const bookLocked = s =>
+  !s.lvl || !!(s.auto || s.always || s.from || s.noslot || s.res || s.elf || s.slotFallback || s.bh || s.smite);
+// which of your classes a spell counts for
+function bookOwner(s, cls) {
+  cls = cls || bookClasses();
+  if (s.cls) {
+    const c = cls.find(c => c.n === s.cls);
+    if (c) return c;
+  }
+  const L = spClassLetters(s.n, bookEd());
+  return cls.find(c => L.includes(c.L)) || cls[0];
+}
+function bookCount(c, cls) {
+  return CH().spells.filter(s => !bookLocked(s) && bookOwner(s, cls) === c).length;
+}
+// the highest spell level you have slots for
+function bookTop() {
+  const sl = CH().slots || {};
+  return Math.max(0, ...Object.entries(sl).map(([k, v]) => (k === 'P' ? v.lvl || 0 : +k || 0)));
+}
+let PQ = '',
+  PLV = -1,
+  PALL = false;
+function bookRow(s, on) {
+  return `<div class="toggle prow ${on ? '' : 'off'}"><span>${esc(s.n)}${s.conc ? ' <span class="tag a">C</span>' : ''}</span><span class="row" style="gap:6px">${on ? '' : `<button class="sm mut pdel" data-act="prepDel" data-arg="${encodeURIComponent(s.n)}" aria-label="Remove ${esc(s.n)} from your spells">✕</button>`}<button class="sw ${on ? 'on' : ''}" data-act="prepTog" data-arg="${encodeURIComponent(s.n)}" aria-label="${on ? 'Unprepare' : 'Prepare'} ${esc(s.n)}"></button></span></div>`;
+}
+function prepSheet() {
+  const ch = CH(),
+    cls = bookClasses(),
+    ed = bookEd(),
+    book = ch.book || [],
+    mine = [...ch.spells.filter(s => !bookLocked(s)).map(s => [s, true]), ...book.map(s => [s, false])],
+    locked = ch.spells.filter(s => bookLocked(s) && s.lvl > 0),
+    wiz = cls.length === 1 && cls[0].n === 'Wizard';
+  const why = c =>
+    ({
+      any: 'After a Long Rest you can change any of these.',
+      one: `After a Long Rest you can swap one of these for another ${c.n} spell.`,
+      lvl: `You can swap one of these when you gain a ${c.n} level.`
+    })[c.when] || '';
+  const head = cls
+    .map(c => {
+      const mx = bookMax(c, ch),
+        n = bookCount(c, cls),
+        over = mx != null && n > mx;
+      return `<div class="prephead"><div class="row between"><b>${esc(c.n)}${cls.length > 1 ? ` <span class="sm mut">level ${c.lvl}</span>` : ''}</b><span class="pcount ${over ? 'over' : ''}">${n}${mx != null ? ' of ' + mx : ''} ${c.when === 'lvl' ? 'known' : 'prepared'}</span></div>${over ? `<div class="sm" style="color:var(--warn);margin-top:4px">That's ${n - mx} more than a ${c.n} of this level ${c.when === 'lvl' ? 'knows' : 'prepares'}.</div>` : ''}<div class="sm mut" style="margin-top:4px">${why(c)}</div></div>`;
+    })
+    .join('');
+  const byL = {};
+  mine.forEach(([s, on]) => (byL[s.lvl] = byL[s.lvl] || []).push([s, on]));
+  const list =
+    Object.keys(byL)
+      .sort((a, b) => a - b)
+      .map(
+        l =>
+          `<div class="xs sec">Level ${l}</div>${byL[l]
+            .sort((a, b) => a[0].n.localeCompare(b[0].n))
+            .map(([s, on]) => bookRow(s, on))
+            .join('')}`
+      )
+      .join('') || '<div class="empty">No spells to prepare yet. Add them below.</div>';
+  return `${sheetStack.length ? '<button class="backlink" data-act="back">‹ Back to spells</button>' : ''}
+  <div class="card">${head || '<div class="sm mut">None of your classes prepare spells from a class list. Spells you add here still show up to cast.</div>'}</div>
+  <p class="sm mut" style="margin:10px 0 0">Switched off spells stay in your ${wiz ? 'spellbook' : 'list'}, ready for another day. Cantrips are always ready.</p>
+  ${list}
+  ${locked.length ? `<details class="rcat" style="margin-top:12px"><summary>Always prepared · ${locked.length} <span class="sm mut">don't count</span></summary><div style="margin-top:8px">${locked.map(s => `<div class="sm" style="margin:6px 0"><b>${esc(s.n)}</b> <span class="mut">Level ${s.lvl}${s.auto ? ' · ' + esc(s.auto) : s.from ? ' · ' + esc(s.from) : ''}</span></div>`).join('')}</div></details>` : ''}
+  <div class="xs sec" style="margin-top:18px">${wiz ? 'Copy a spell into your spellbook' : 'Add a spell'}</div>
+  <input class="field" placeholder="Search spells" value="${esc(PQ)}" oninput="PQ=this.value;$('#prepList').innerHTML=prepAddList()">
+  <div class="filters" style="flex-wrap:wrap"><button class="${PLV < 0 ? 'on' : ''}" data-act="prepLv" data-arg="-1">Up to level ${Math.max(1, bookTop())}</button>${Array.from({ length: Math.max(1, bookTop()) }, (_, i) => i + 1)
+    .map(l => `<button class="${PLV === l ? 'on' : ''}" data-act="prepLv" data-arg="${l}">${l}</button>`)
+    .join('')}</div>
+  ${cls.length ? `<div class="toggle"><span>Spells from every class <span class="sm mut">(feats, Magical Secrets, your DM)</span></span><button class="sw ${PALL ? 'on' : ''}" data-act="prepAll"></button></div>` : ''}
+  <div id="prepList" style="margin-top:8px">${prepAddList()}</div>
+  <p class="sm mut" style="margin-top:8px">Not in the list? <button class="sm" style="text-decoration:underline" data-act="addSpell">Add your own</button></p>`;
+}
+function prepAddList() {
+  const ch = CH(),
+    ed = bookEd(),
+    cls = bookClasses(),
+    top = Math.max(1, bookTop()),
+    q = PQ.trim().toLowerCase(),
+    have = new Set([...ch.spells, ...(ch.book || [])].map(s => s.n.toLowerCase())),
+    letters = cls.map(c => c.L).join('');
+  const L = spLib(ed, 20).filter(
+    s =>
+      s.lvl > 0 &&
+      (PLV < 0 ? s.lvl <= top : s.lvl === PLV) &&
+      !have.has(s.n.toLowerCase()) &&
+      (!q || s.n.toLowerCase().includes(q)) &&
+      (PALL || !letters || [...spClassLetters(s.n, ed)].some(x => letters.includes(x)))
+  );
+  return (
+    L.slice(0, 80)
+      .map(s => {
+        const on = [...spClassLetters(s.n, ed)].sort((a, b) => letters.includes(b) - letters.includes(a)).map(x => SPCLN[x]);
+        return `<button class="opt" data-act="prepAdd" data-arg="${encodeURIComponent(s.n)}">${esc(s.n)} <span class="tag" style="margin-left:4px">Level ${s.lvl}</span>${s.conc ? ' <span class="tag a">C</span>' : ''}<small>${on.join(', ') || 'No class list'}</small></button>`;
+      })
+      .join('') || `<div class="empty">Nothing matches${PALL || !cls.length ? '' : '. Try “Spells from every class”'}.</div>`
+  );
+}
+// a library spell set up for this character: the class it counts for and that class's numbers
+function bookFromLib(n) {
+  const ch = CH(),
+    ed = bookEd(),
+    l = spLib(ed, 20).find(x => x.n === n);
+  if (!l) return null;
+  const s = JSON.parse(JSON.stringify(l)),
+    cls = bookClasses(),
+    on = spClassLetters(n, ed),
+    c = cls.find(c => on.includes(c.L)) || cls[0];
+  s.added = true;
+  s.lib = true;
+  if (c && cls.length > 1) {
+    s.cls = c.n;
+    const ab = { Bard: 'CHA', Sorcerer: 'CHA', Warlock: 'CHA', Paladin: 'CHA', Cleric: 'WIS', Druid: 'WIS', Ranger: 'WIS' }[c.n] || 'INT';
+    if (ch.abil && ch.sc && ab !== ch.sc.ab) {
+      const m = Math.floor((ch.abil[ab] - 10) / 2);
+      s.atk = (ch.prof || 2) + m;
+      s.dc = 8 + (ch.prof || 2) + m;
+    }
+  }
+  return s;
+}
+// D&D Beyond (or the builder) sent a new list: what you had but isn't on it waits in your book
+function bookMerge(old, ch) {
+  const nm = x => x.n.toLowerCase(),
+    off = new Set((old.book || []).map(nm));
+  // what you switched off in the app stays off, even if the sheet still has it prepared
+  const back = [];
+  ch.spells = ch.spells.filter(x => (off.has(nm(x)) && !bookLocked(x) ? (back.push(x), false) : true));
+  const now = new Set(ch.spells.map(nm)),
+    seen = new Set(),
+    left = [...(old.book || []), ...(old.spells || []).filter(x => !bookLocked(x) && !x.added)].filter(x => {
+      const k = nm(x);
+      if (now.has(k) || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  // the sheet's fresh copy wins over the old one
+  ch.book = [...back, ...left.filter(x => !back.some(y => nm(y) === nm(x)))];
+  return ch.book.length;
+}
+// a ready-made character prepares what its class allows; the rest of its picks wait in the book
+function bookTrim() {
+  const ch = CH(),
+    cls = bookClasses();
+  ch.book = ch.book || [];
+  cls.forEach(c => {
+    const mx = bookMax(c, ch);
+    if (mx == null) return;
+    let n = 0;
+    ch.spells = ch.spells.filter(s => (bookLocked(s) || bookOwner(s, cls) !== c || ++n <= mx ? true : (ch.book.push(s), false)));
+  });
+}
+// a long rest ends: offer the prepare screen to classes that can change their spells now
+const bookNudge = () => bookClasses().some(c => c.when === 'any' || c.when === 'one');
+Object.assign(ACT, {
+  prepOpen() {
+    S.prepNudge = false;
+    PQ = '';
+    PLV = -1;
+    (sheetFn ? pushSheet : openSheet)('Prepare spells', prepSheet);
+  },
+  prepTog(n) {
+    n = decodeURIComponent(n);
+    const ch = CH();
+    ch.book = ch.book || [];
+    const i = ch.spells.findIndex(s => s.n === n && !bookLocked(s));
+    if (i >= 0) {
+      if (S.conc === n) toast(`You're still concentrating on <b>${esc(n)}</b>. Unpreparing doesn't end it.`);
+      ch.book.push(...ch.spells.splice(i, 1));
+    } else {
+      const j = ch.book.findIndex(s => s.n === n);
+      if (j >= 0) ch.spells.push(...ch.book.splice(j, 1));
+    }
+    render();
+  },
+  prepDel(n) {
+    n = decodeURIComponent(n);
+    const ch = CH(),
+      j = (ch.book || []).findIndex(s => s.n === n);
+    if (j >= 0) ch.book.splice(j, 1);
+    toast(`Removed <b>${esc(n)}</b> from your spells`);
+    render();
+  },
+  prepAdd(n) {
+    n = decodeURIComponent(n);
+    const s = bookFromLib(n);
+    if (!s) return;
+    CH().spells.push(s);
+    toast(`<b>${esc(n)}</b> added and prepared`);
+    const y = $('#sbody').scrollTop;
+    render();
+    $('#sbody').scrollTop = y;
+  },
+  prepLv(l) {
+    PLV = +l;
+    render();
+  },
+  prepAll() {
+    PALL = !PALL;
+    render();
+  }
+});
 
 /* ---------- spell dice: what a spell rolls, at the level you cast it ----------
    One entry per spell that deals damage or heals when it is cast (or each turn after).
