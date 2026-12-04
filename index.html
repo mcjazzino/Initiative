@@ -547,6 +547,7 @@ body.hasroll #rollbg{opacity:1;pointer-events:auto}
 .prephead+.prephead{border-top:1px solid var(--edge);margin-top:10px;padding-top:10px}
 .pcount{font-weight:800;font-variant-numeric:tabular-nums}.pcount.over{color:var(--warn)}
 .prow.off>span:first-child{opacity:.6}.pdel{padding:4px 6px}
+.toggle.prow{padding-top:7px;padding-bottom:7px;min-height:0}
 </style>
 </head>
 <body>
@@ -5870,7 +5871,7 @@ function spellsSheet() {
             const mx = bookMax(c);
             return (bc.length > 1 ? c.n + ' ' : '') + bookCount(c, bc) + (mx != null ? '/' + mx : '');
           })
-          .join(' · ')}${(CH().book || []).length ? ` · ${CH().book.length} not prepared` : ''}</span><span class="arr">›</span></button>`
+          .join(' · ')}${(CH().book || []).length && !fullLetters(bc) ? ` · ${CH().book.length} not prepared` : ''}</span><span class="arr">›</span></button>`
       : '';
   return `${scl}${prepBtn}${S.ws ? '<div class="banner" style="margin-bottom:10px">You can\'t cast spells in beast form. You can keep concentrating on a spell you cast before you changed.</div>' : ''}${
     keys.length
@@ -17782,17 +17783,64 @@ function bookTop() {
 let PQ = '',
   PLV = -1,
   PALL = false;
-function bookRow(s, on) {
-  return `<div class="toggle prow ${on ? '' : 'off'}"><span>${esc(s.n)}${s.conc ? ' <span class="tag a">C</span>' : ''}</span><span class="row" style="gap:6px">${on ? '' : `<button class="sm mut pdel" data-act="prepDel" data-arg="${encodeURIComponent(s.n)}" aria-label="Remove ${esc(s.n)} from your spells">✕</button>`}<button class="sw ${on ? 'on' : ''}" data-act="prepTog" data-arg="${encodeURIComponent(s.n)}" aria-label="${on ? 'Unprepare' : 'Prepare'} ${esc(s.n)}"></button></span></div>`;
+// the class lists you prepare from straight off the list: everyone but the Wizard, who needs a spellbook
+const fullLetters = cls => (cls || bookClasses()).filter(c => c.n !== 'Wizard').map(c => c.L).join('');
+const onLetters = (n, ed, L) => [...spClassLetters(n, ed)].some(x => L.includes(x));
+function bookRow(s, on, listed) {
+  return `<div class="toggle prow ${on ? '' : 'off'}"><span>${esc(s.n)}${s.conc ? ' <span class="tag a">C</span>' : ''}</span><span class="row" style="gap:6px">${on || listed ? '' : `<button class="sm mut pdel" data-act="prepDel" data-arg="${encodeURIComponent(s.n)}" aria-label="Remove ${esc(s.n)} from your spells">✕</button>`}<button class="sw ${on ? 'on' : ''}" data-act="prepTog" data-arg="${encodeURIComponent(s.n)}" aria-label="${on ? 'Unprepare' : 'Prepare'} ${esc(s.n)}"></button></span></div>`;
+}
+const prepHit = s => (PLV < 0 ? s.lvl <= Math.max(1, bookTop()) || s._own : s.lvl === PLV) && (!PQ.trim() || s.n.toLowerCase().includes(PQ.trim().toLowerCase()));
+// your spells and, for list casters, every spell on your class list you could prepare
+function prepMain() {
+  const ch = CH(),
+    ed = bookEd(),
+    cls = bookClasses(),
+    FL = fullLetters(cls),
+    nm = x => (x.base || x.n).toLowerCase(),
+    rows = new Map();
+  ch.spells.filter(s => !bookLocked(s)).forEach(s => rows.set(nm(s), [s, true]));
+  (ch.book || []).forEach(s => rows.has(nm(s)) || rows.set(nm(s), [s, false]));
+  const lockedN = new Set(ch.spells.filter(bookLocked).map(nm));
+  if (FL)
+    spLib(ed, 20).forEach(s => {
+      if (s.lvl > 0 && !rows.has(nm(s)) && !lockedN.has(nm(s)) && onLetters(s.n, ed, FL)) rows.set(nm(s), [s, false]);
+    });
+  const byL = {};
+  [...rows.values()]
+    .filter(([s, on]) => prepHit({ n: s.n, lvl: s.lvl, _own: on }))
+    .forEach(([s, on]) => (byL[s.lvl] = byL[s.lvl] || []).push([s, on]));
+  return (
+    Object.keys(byL)
+      .sort((a, b) => a - b)
+      .map(
+        l =>
+          `<div class="xs sec">Level ${l}</div>${byL[l]
+            .sort((a, b) => b[1] - a[1] || a[0].n.localeCompare(b[0].n))
+            .map(([s, on]) => bookRow(s, on, FL && onLetters(s.n, ed, FL)))
+            .join('')}`
+      )
+      .join('') ||
+    `<div class="empty">${
+      PQ.trim()
+        ? (() => {
+            const al = ch.spells.filter(s => bookLocked(s) && s.lvl > 0 && s.n.toLowerCase().includes(PQ.trim().toLowerCase()));
+            return al.length ? `${al.map(s => '<b>' + esc(s.n) + '</b>').join(', ')} ${al.length > 1 ? 'are' : 'is'} always prepared.` : 'Nothing matches.';
+          })()
+        : 'No spells to prepare yet. Add them below.'
+    }</div>`
+  );
+}
+function prepRefresh() {
+  $('#prepMain').innerHTML = prepMain();
+  $('#prepList').innerHTML = prepAddList();
 }
 function prepSheet() {
   const ch = CH(),
     cls = bookClasses(),
-    ed = bookEd(),
-    book = ch.book || [],
-    mine = [...ch.spells.filter(s => !bookLocked(s)).map(s => [s, true]), ...book.map(s => [s, false])],
+    FL = fullLetters(cls),
+    top = Math.max(1, bookTop()),
     locked = ch.spells.filter(s => bookLocked(s) && s.lvl > 0),
-    wiz = cls.length === 1 && cls[0].n === 'Wizard';
+    wiz = cls.some(c => c.n === 'Wizard');
   const why = c =>
     ({
       any: 'After a Long Rest you can change any of these.',
@@ -17807,48 +17855,43 @@ function prepSheet() {
       return `<div class="prephead"><div class="row between"><b>${esc(c.n)}${cls.length > 1 ? ` <span class="sm mut">level ${c.lvl}</span>` : ''}</b><span class="pcount ${over ? 'over' : ''}">${n}${mx != null ? ' of ' + mx : ''} ${c.when === 'lvl' ? 'known' : 'prepared'}</span></div>${over ? `<div class="sm" style="color:var(--warn);margin-top:4px">That's ${n - mx} more than a ${c.n} of this level ${c.when === 'lvl' ? 'knows' : 'prepares'}.</div>` : ''}<div class="sm mut" style="margin-top:4px">${why(c)}</div></div>`;
     })
     .join('');
-  const byL = {};
-  mine.forEach(([s, on]) => (byL[s.lvl] = byL[s.lvl] || []).push([s, on]));
-  const list =
-    Object.keys(byL)
-      .sort((a, b) => a - b)
-      .map(
-        l =>
-          `<div class="xs sec">Level ${l}</div>${byL[l]
-            .sort((a, b) => a[0].n.localeCompare(b[0].n))
-            .map(([s, on]) => bookRow(s, on))
-            .join('')}`
-      )
-      .join('') || '<div class="empty">No spells to prepare yet. Add them below.</div>';
+  const intro = FL
+    ? `Every ${cls
+        .filter(c => c.n !== 'Wizard')
+        .map(c => c.n)
+        .join(' and ')} spell up to level ${top} is here. Switch on the ones you ${cls.every(c => c.n === 'Wizard' || c.when === 'lvl') ? 'know' : 'have ready'}.${wiz ? ' Wizard spells come from your spellbook.' : ''}`
+    : 'Switch on the spells you prepare from your spellbook. Switched off spells stay in it.';
   return `${sheetStack.length ? '<button class="backlink" data-act="back">‹ Back to spells</button>' : ''}
   <div class="card">${head || '<div class="sm mut">None of your classes prepare spells from a class list. Spells you add here still show up to cast.</div>'}</div>
-  <p class="sm mut" style="margin:10px 0 0">Switched off spells stay in your ${wiz ? 'spellbook' : 'list'}, ready for another day. Cantrips are always ready.</p>
-  ${list}
-  ${locked.length ? `<details class="rcat" style="margin-top:12px"><summary>Always prepared · ${locked.length} <span class="sm mut">don't count</span></summary><div style="margin-top:8px">${locked.map(s => `<div class="sm" style="margin:6px 0"><b>${esc(s.n)}</b> <span class="mut">Level ${s.lvl}${s.auto ? ' · ' + esc(s.auto) : s.from ? ' · ' + esc(s.from) : ''}</span></div>`).join('')}</div></details>` : ''}
-  <div class="xs sec" style="margin-top:18px">${wiz ? 'Copy a spell into your spellbook' : 'Add a spell'}</div>
-  <input class="field" placeholder="Search spells" value="${esc(PQ)}" oninput="PQ=this.value;$('#prepList').innerHTML=prepAddList()">
-  <div class="filters" style="flex-wrap:wrap"><button class="${PLV < 0 ? 'on' : ''}" data-act="prepLv" data-arg="-1">Up to level ${Math.max(1, bookTop())}</button>${Array.from({ length: Math.max(1, bookTop()) }, (_, i) => i + 1)
+  <p class="sm mut" style="margin:10px 0 8px">${intro} Cantrips are always ready.</p>
+  <input class="field" placeholder="Search spells" value="${esc(PQ)}" oninput="PQ=this.value;prepRefresh()">
+  <div class="filters" style="flex-wrap:wrap"><button class="${PLV < 0 ? 'on' : ''}" data-act="prepLv" data-arg="-1">Up to level ${top}</button>${Array.from({ length: top }, (_, i) => i + 1)
     .map(l => `<button class="${PLV === l ? 'on' : ''}" data-act="prepLv" data-arg="${l}">${l}</button>`)
     .join('')}</div>
-  ${cls.length ? `<div class="toggle"><span>Spells from every class <span class="sm mut">(feats, Magical Secrets, your DM)</span></span><button class="sw ${PALL ? 'on' : ''}" data-act="prepAll"></button></div>` : ''}
+  <div id="prepMain">${prepMain()}</div>
+  ${locked.length ? `<details class="rcat" style="margin-top:12px"><summary>Always prepared · ${locked.length} <span class="sm mut">don't count</span></summary><div style="margin-top:8px">${locked.map(s => `<div class="sm" style="margin:6px 0"><b>${esc(s.n)}</b> <span class="mut">Level ${s.lvl}${s.auto ? ' · ' + esc(s.auto) : s.from ? ' · ' + esc(s.from) : ''}</span></div>`).join('')}</div></details>` : ''}
+  <div class="xs sec" style="margin-top:18px">${wiz ? 'Copy a spell into your spellbook' : 'Spells from other lists'}</div>
+  ${cls.length ? `<div class="toggle"><span>${wiz && !FL ? 'Spells from every class' : 'Show other classes’ spells'} <span class="sm mut">(feats, Magical Secrets, your DM)</span></span><button class="sw ${PALL ? 'on' : ''}" data-act="prepAll"></button></div>` : ''}
   <div id="prepList" style="margin-top:8px">${prepAddList()}</div>
-  <p class="sm mut" style="margin-top:8px">Not in the list? <button class="sm" style="text-decoration:underline" data-act="addSpell">Add your own</button></p>`;
+  <p class="sm mut" style="margin-top:8px">Not in the app's list? <button class="sm" style="text-decoration:underline" data-act="addSpell">Add your own</button></p>`;
 }
+// spells to add: the wizard list for a spellbook, other classes' spells when asked
 function prepAddList() {
   const ch = CH(),
     ed = bookEd(),
     cls = bookClasses(),
-    top = Math.max(1, bookTop()),
-    q = PQ.trim().toLowerCase(),
-    have = new Set([...ch.spells, ...(ch.book || [])].map(s => s.n.toLowerCase())),
+    FL = fullLetters(cls),
+    wiz = cls.some(c => c.n === 'Wizard'),
+    have = new Set([...ch.spells, ...(ch.book || [])].map(s => (s.base || s.n).toLowerCase())),
     letters = cls.map(c => c.L).join('');
+  if (!PALL && !wiz && cls.length) return '';
   const L = spLib(ed, 20).filter(
     s =>
       s.lvl > 0 &&
-      (PLV < 0 ? s.lvl <= top : s.lvl === PLV) &&
+      prepHit(s) &&
       !have.has(s.n.toLowerCase()) &&
-      (!q || s.n.toLowerCase().includes(q)) &&
-      (PALL || !letters || [...spClassLetters(s.n, ed)].some(x => letters.includes(x)))
+      !(FL && onLetters(s.n, ed, FL)) &&
+      (PALL || !cls.length || onLetters(s.n, ed, 'W'))
   );
   return (
     L.slice(0, 80)
@@ -17856,7 +17899,7 @@ function prepAddList() {
         const on = [...spClassLetters(s.n, ed)].sort((a, b) => letters.includes(b) - letters.includes(a)).map(x => SPCLN[x]);
         return `<button class="opt" data-act="prepAdd" data-arg="${encodeURIComponent(s.n)}">${esc(s.n)} <span class="tag" style="margin-left:4px">Level ${s.lvl}</span>${s.conc ? ' <span class="tag a">C</span>' : ''}<small>${on.join(', ') || 'No class list'}</small></button>`;
       })
-      .join('') || `<div class="empty">Nothing matches${PALL || !cls.length ? '' : '. Try “Spells from every class”'}.</div>`
+      .join('') || `<div class="empty">Nothing matches${PALL || !cls.length ? '' : '. Try showing other classes’ spells'}.</div>`
   );
 }
 // a library spell set up for this character: the class it counts for and that class's numbers
@@ -17929,12 +17972,20 @@ Object.assign(ACT, {
     const i = ch.spells.findIndex(s => s.n === n && !bookLocked(s));
     if (i >= 0) {
       if (S.conc === n) toast(`You're still concentrating on <b>${esc(n)}</b>. Unpreparing doesn't end it.`);
-      ch.book.push(...ch.spells.splice(i, 1));
+      const s = ch.spells.splice(i, 1)[0];
+      // a list spell picked here goes back to the list; anything else waits in your book
+      if (!(s.lib && onLetters(s.n, bookEd(), fullLetters()))) ch.book.push(s);
     } else {
       const j = ch.book.findIndex(s => s.n === n);
       if (j >= 0) ch.spells.push(...ch.book.splice(j, 1));
+      else {
+        const s = bookFromLib(n);
+        if (s) ch.spells.push(s);
+      }
     }
+    const y = $('#sbody').scrollTop;
     render();
+    $('#sbody').scrollTop = y;
   },
   prepDel(n) {
     n = decodeURIComponent(n);
