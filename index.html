@@ -519,6 +519,10 @@ body.hasroll #rollbg{opacity:1;pointer-events:auto}
 .pcount{font-weight:800;font-variant-numeric:tabular-nums}.pcount.over{color:var(--warn)}
 .prow.off>span:first-child{opacity:.6}.pdel{padding:4px 6px}
 .toggle.prow{padding-top:7px;padding-bottom:7px;min-height:0}
+/* the rules players get wrong: a quiet needs line, and a heads-up when play makes it matter */
+.item .need,.item .heads{font-size:calc(13px * var(--fs,1));font-weight:600;line-height:1.4;margin-top:6px}
+.item .need{color:var(--mut)}.item .need::before{content:"◦ ";color:var(--dim)}
+.item .heads{color:var(--acct)}.item .heads::before{content:"→ "}
 </style>
 </head>
 <body>
@@ -4025,6 +4029,8 @@ function spellReason(s) {
   const t = effT(s),
     list = c.cast,
     slot = s.lvl > 0;
+  const sm = smiteReason(s);
+  if (sm) return sm;
   if (s.smite && is14('smite')) return null; // a feature, not a spell
   if (t === 'A' && c.flags.surgeActive && !is14('fighter'))
     return "Action Surge can't be used to cast (2024)";
@@ -4039,7 +4045,9 @@ function spellReason(s) {
   return null;
 }
 function featReason(o) {
-  const c = C();
+  const c = C(),
+    mk = monkReason(o);
+  if (mk) return mk;
   if (o.effect === 'aim' && c.moveUsed > 0) return "You've already moved this turn";
   if (o.effect === 'aim' && c.status.some(x => /^Steady Aim/.test(x))) return 'Already aiming';
   if (o.needAttune) return 'You need to be attuned to it';
@@ -5300,7 +5308,7 @@ function item(o, opts = {}) {
           .map(s => `<button data-act="castAt" data-arg="${o._id}|${s.k}">${s.label}</button>`)
           .join('')}</div>`
       : '';
-  return `<div class="item tap ${dis ? 'dis' : ''}" data-act="details" data-arg="${o._id}"><div class="row between" style="align-items:flex-start"><div style="flex:1;min-width:0"><div class="t">${esc(o.n)} <span class="more">›</span></div><div class="row" style="flex-wrap:wrap;gap:5px;margin-top:6px">${tags}</div>${SHORT ? (keyLine(o.d) ? `<div class="key">${keyLine(o.d)}</div>` : '') : `<div class="d">${eh(o.d || '')}</div>${noteLines(o, 1)}`}${o.curse ? ampRow(o, dis) : ''}${warn ? `<div class="sm" style="color:var(--warn);margin-top:6px">⚠ ${esc(warn)} — allowed as a house rule</div>` : ''}</div><button class="use ${dis ? 'sec2' : ''}" data-act="use" data-arg="${o._id}">${opts.btn || (isSpell ? 'Cast' : 'Use')}</button></div>${up}</div>`;
+  return `<div class="item tap ${dis ? 'dis' : ''}" data-act="details" data-arg="${o._id}"><div class="row between" style="align-items:flex-start"><div style="flex:1;min-width:0"><div class="t">${esc(o.n)} <span class="more">›</span></div><div class="row" style="flex-wrap:wrap;gap:5px;margin-top:6px">${tags}</div>${SHORT ? (keyLine(o.d) ? `<div class="key">${keyLine(o.d)}</div>` : '') : `<div class="d">${eh(o.d || '')}</div>${noteLines(o, 1)}`}${ruleLines(o)}${o.curse ? ampRow(o, dis) : ''}${warn ? `<div class="sm" style="color:var(--warn);margin-top:6px">⚠ ${esc(warn)} — allowed as a house rule</div>` : ''}</div><button class="use ${dis ? 'sec2' : ''}" data-act="use" data-arg="${o._id}">${opts.btn || (isSpell ? 'Cast' : 'Use')}</button></div>${up}</div>`;
 }
 
 /* ---------- spells ---------- */
@@ -5732,14 +5740,14 @@ function actionsSheet() {
   const fs = feats(),
     freeSp = spells().filter(s => s.t === 'F');
   const g = is14('grapple');
-  return `${!c.action ? `<div class="card row" style="border-color:var(--line);margin-bottom:6px;align-items:flex-start"><div style="flex:1"><b>Action used${spentOn('action') ? ' on ' + esc(spentOn('action')) : ''}.</b> <span class="sm mut">${fs.some(f => f.effect === 'surge') ? 'Action Surge can give you another.' : 'You can still move, use a Bonus Action, or interact with one object.'}</span></div>${miniUndo('action', 'attack')}</div>` : ''}
+  return `${invisBanner()}${!c.action ? `<div class="card row" style="border-color:var(--line);margin-bottom:6px;align-items:flex-start"><div style="flex:1"><b>Action used${spentOn('action') ? ' on ' + esc(spentOn('action')) : ''}.</b> <span class="sm mut">${fs.some(f => f.effect === 'surge') ? 'Action Surge can give you another.' : 'You can still move, use a Bonus Action, or interact with one object.'}</span></div>${miniUndo('action', 'attack')}</div>` : ''}
   ${c.flags.surgeActive ? `<div class="banner" style="margin-bottom:6px">Action Surge: ${is14('fighter') ? 'any action, spells included.' : 'any action except Magic (no spells).'}</div>` : ''}
   <div class="xs sec">Fight</div>
   <div class="item ${canAttack() || offAvail() ? '' : 'dis'}" style="${c.attacksLeft > 0 || offAvail() ? 'border-color:var(--line)' : ''}"><div class="t">Attack${n > 1 ? ` ×${n}` : ''}</div>
-   <div class="row" style="gap:5px;margin-top:6px;flex-wrap:wrap">${costTag('A')}${n > 1 ? `<span class="tag a">${S.ws ? 'Multiattack' : 'Extra Attack'}</span>` : ''}${c.attacksLeft > 0 ? `<span class="tag ok">${c.attacksLeft} attack${c.attacksLeft > 1 ? 's' : ''} left</span>` : !c.action ? '<span class="tag">Action used</span>' : ''}${!is14('draw') && !S.ws ? '<span class="tag">Draw/stow a weapon with each attack</span>' : ''}</div>
+   <div class="row" style="gap:5px;margin-top:6px;flex-wrap:wrap">${costTag('A')}${n > 1 ? `<span class="tag a">${S.ws ? 'Multiattack' : 'Extra Attack'}</span>` : ''}${c.attacksLeft > 0 ? `<span class="tag ok">${c.attacksLeft} attack${c.attacksLeft > 1 ? 's' : ''} left</span>` : !c.action ? '<span class="tag">Action used</span>' : ''}${!is14('draw') && !S.ws ? '<span class="tag">Draw/stow a weapon with each attack</span>' : ''}</div>${ruleLines({ n: 'Attack', atk: true })}
    <div class="d ${SHORT ? 'hint' : ''}">${c.attacksLeft > 0 ? 'Pick a weapon for your next attack. You can move between attacks.' : c.action ? `Tap Attack on a weapon. The first one uses your Action${n > 1 ? ` and gives you ${n} attacks` : ''}.` : 'Your Action is used.'}</div>
    <div style="margin-top:8px">${weaponRows(true)}</div>${offhandBlock(false)}</div>
-  <div class="item ${canAttack() ? '' : 'dis'}"><div class="row between" style="align-items:flex-start"><div style="flex:1"><div class="t">Grapple or Shove</div><div class="row" style="gap:5px;margin-top:6px;flex-wrap:wrap"><span class="tag a">Uses one attack</span>${!canAttack() ? '<span class="tag">No attacks left</span>' : c.attacksLeft > 0 ? `<span class="tag ok">${c.attacksLeft} attack${c.attacksLeft > 1 ? 's' : ''} left</span>` : ''}</div><div class="${SHORT ? 'key' : 'd'}">${SHORT ? (g ? 'Contested STR (Athletics)' : eh(`STR or DEX save DC ${grappleDC()}`)) : g ? eh('Replace one attack: contested STR (Athletics) vs their Athletics or Acrobatics. Shove knocks prone or pushes 5 ft.' + skTxt('athletics')) : eh(`Unarmed Strike option: the target makes a STR or DEX save, DC ${grappleDC()}. On a fail: grapple it, or shove it 5 ft / knock it prone.`)}${!canAttack() ? `<div class="sm" style="color:var(--warn);margin-top:6px">A grapple replaces one attack from your Attack action, and you have none left this turn.${atkCount() < 2 ? ' With Extra Attack you could hit and then grapple.' : ''}</div>` : ''}</div></div><button class="use ${canAttack() ? '' : 'sec2'}" data-act="grapple">Use</button></div></div>
+  <div class="item ${canAttack() ? '' : 'dis'}"><div class="row between" style="align-items:flex-start"><div style="flex:1"><div class="t">Grapple or Shove</div><div class="row" style="gap:5px;margin-top:6px;flex-wrap:wrap"><span class="tag a">Uses one attack</span>${!canAttack() ? '<span class="tag">No attacks left</span>' : c.attacksLeft > 0 ? `<span class="tag ok">${c.attacksLeft} attack${c.attacksLeft > 1 ? 's' : ''} left</span>` : ''}</div><div class="${SHORT ? 'key' : 'd'}">${SHORT ? (g ? 'Contested STR (Athletics)' : eh(`STR or DEX save DC ${grappleDC()}`)) : g ? eh('Replace one attack: contested STR (Athletics) vs their Athletics or Acrobatics. Shove knocks prone or pushes 5 ft.' + skTxt('athletics')) : eh(`Unarmed Strike option: the target makes a STR or DEX save, DC ${grappleDC()}. On a fail: grapple it, or shove it 5 ft / knock it prone.`)}${!canAttack() ? `<div class="sm" style="color:var(--warn);margin-top:6px">A grapple replaces one attack from your Attack action, and you have none left this turn.${atkCount() < 2 ? ' With Extra Attack you could hit and then grapple.' : ''}</div>` : ''}</div>${ruleLines({ n: 'Grapple or Shove' })}</div><button class="use ${canAttack() ? '' : 'sec2'}" data-act="grapple">Use</button></div></div>
   ${
     actSpells.length && !S.ws
       ? (() => {
@@ -5785,7 +5793,7 @@ function bonusSheet() {
     bs = spells().filter(s => s.t === 'B'),
     bi = items().filter(i => i.t === 'B');
   const all = fb.length + bs.length + bi.length;
-  return `${!c.bonus ? `<div class="card row" style="border-color:var(--line);align-items:flex-start"><div style="flex:1"><b>Bonus Action used${spentOn('bonus') ? ' on ' + esc(spentOn('bonus')) : ''}.</b> <span class="sm mut">You get one per turn.</span></div>${miniUndo('bonus')}</div>` : ''}
+  return `${invisBanner()}${!c.bonus ? `<div class="card row" style="border-color:var(--line);align-items:flex-start"><div style="flex:1"><b>Bonus Action used${spentOn('bonus') ? ' on ' + esc(spentOn('bonus')) : ''}.</b> <span class="sm mut">You get one per turn.</span></div>${miniUndo('bonus')}</div>` : ''}
   ${is14('spellLimit') && bs.length && c.bonus && c.cast.some(x => x.t !== 'B' && !(x.t === 'A' && x.lvl === 0)) ? '<div class="banner" style="margin-top:8px">You already cast a non-cantrip spell, so the Bonus Action spell rule rules out Bonus Action spells.</div>' : ''}
   ${!all ? '<div class="empty" style="margin-top:10px">No bonus actions for this character right now.</div>' : ''}
   ${S.ws ? `<div class="xs sec">Wild Shape</div>${item({ _id: 'xrevert', n: 'Change back', t: 'B', d: 'Return to your normal form.' })}${is14('ws') && isMoon() ? item({ _id: 'xmoonheal', n: 'Combat Wild Shape: heal', t: 'B', d: 'Spend a spell slot: regain 1d8 HP per slot level.' }) : ''}` : ''}
@@ -5844,7 +5852,7 @@ function spellsSheet() {
           })
           .join(' · ')}${(CH().book || []).length && !fullLetters(bc) ? ` · ${CH().book.length} not prepared` : ''}</span><span class="arr">›</span></button>`
       : '';
-  return `${scl}${prepBtn}${S.ws ? '<div class="banner" style="margin-bottom:10px">You can\'t cast spells in beast form. You can keep concentrating on a spell you cast before you changed.</div>' : ''}${
+  return `${invisBanner()}${scl}${prepBtn}${S.ws ? '<div class="banner" style="margin-bottom:10px">You can\'t cast spells in beast form. You can keep concentrating on a spell you cast before you changed.</div>' : ''}${
     keys.length
       ? `<div class="card"><div class="xs mut" style="margin-bottom:10px">Spell slots · tap to adjust</div><div class="slots">${keys
           .map(k => {
@@ -8754,6 +8762,7 @@ function startTurn() {
     moves: [],
     attacksLeft: 0,
     atkMax: 0,
+    lastAtk: '',
     spellSlotThisTurn: false,
     cast: [],
     flags: {},
@@ -17504,6 +17513,109 @@ Object.assign(ACT, {
     return r;
   };
 })();
+
+/* ---------- rules players get wrong at the table ----------
+   Two kinds, both shown on the item even in Short lists:
+   - a quiet "needs" line for what only the table can judge (who the target is, what you can see)
+   - a heads-up when the app can see something in play that matters (concentration, being invisible)
+   Rule breaks the app can check go through spellReason/featReason and stay pressable. */
+
+// keyed by spell or feature name; a: both editions, 14 / 24: that edition only (wins over a)
+const NEEDS = {
+  'healing word': { 14: 'Needs a creature you can see · not undead or constructs', 24: 'Needs a creature you can see' },
+  'cure wounds': { 14: "Doesn't work on undead or constructs" },
+  'lay on hands': { 14: "Doesn't work on undead or constructs" },
+  'hold person': { a: 'Needs a humanoid' },
+  'charm person': { a: 'Needs a humanoid' },
+  'dominate beast': { a: 'Needs a beast' },
+  'animal friendship': { a: 'Needs a beast with Intelligence 3 or lower' },
+  'hold monster': { 14: "Doesn't work on undead" },
+  sleep: { 14: "Doesn't affect undead or creatures that can't be charmed" },
+  command: { 14: 'Needs a target that understands your language · not undead' },
+  'turn undead': { a: 'Needs undead within 30 ft that can see or hear you' },
+  polymorph: { a: 'No effect on shapechangers or a creature at 0 HP' },
+  revivify: { a: 'Needs a creature that died within the last minute' },
+  'misty step': { a: 'Needs a spot you can see' },
+  'vicious mockery': { a: 'Needs a target that can hear you' },
+  'dissonant whispers': { a: 'Needs a target that can hear you' },
+  'bardic inspiration': { 14: 'Needs another creature that can hear you', 24: 'Needs another creature that can see or hear you' },
+  'cutting words': { a: 'Needs a creature you can see' },
+  counterspell: { a: 'Needs a creature you can see casting a spell' },
+  'uncanny dodge': { a: 'When an attacker you can see hits you' },
+  rally: { a: 'Needs a creature that can see or hear you' },
+  shield: { a: "When you're hit, or targeted by Magic Missile" },
+  'hellish rebuke': { a: 'When a creature you can see damages you' },
+  'absorb elements': { a: 'When you take acid, cold, fire, lightning or thunder damage' },
+  riposte: { a: 'When a creature misses you with a melee attack' },
+  retaliation: { a: 'When a creature within 5 ft damages you' },
+  'deflect missiles': { a: 'Ranged weapon attacks only' },
+  'deflect attacks': { a: 'When an attack deals bludgeoning, piercing or slashing damage to you' },
+  'grapple or shove': { a: 'Grapple needs a free hand · target no more than one size larger' },
+  'booming blade': { a: 'Needs a melee weapon attack on a creature within 5 ft' },
+  'green-flame blade': { a: 'Needs a melee weapon attack on a creature within 5 ft' },
+  shillelagh: { a: 'Needs a club or quarterstaff in your hand' },
+  'mage armor': { a: 'Needs a target not wearing armour' },
+  'heat metal': { a: 'Needs a manufactured metal object' },
+  hide: { 24: "Needs heavy obscurement or three-quarters cover, out of enemies' sight" },
+  invisibility: { 14: 'Ends when the target attacks or casts a spell', 24: 'Ends when the target attacks, deals damage or casts a spell' },
+  haste: { a: "When it ends, the target can't move or act until after its next turn" }
+};
+// the name a rule is filed under: no [nickname], no (d8), no "Channel Divinity:" or "Cunning Action:"
+function needKey(o) {
+  return spBase(o.base || o.n)
+    .replace(/\s*\(.*?\)\s*/g, ' ')
+    .replace(/^.*:\s*/, '')
+    .trim()
+    .toLowerCase();
+}
+function needLine(o) {
+  const r = NEEDS[needKey(o)];
+  if (!r) return '';
+  const ed = CH().edition === '2014' ? 14 : 24;
+  return r[ed] || r.a || '';
+}
+// wearing armour or a shield turns off Martial Arts
+function wearingArmour() {
+  return (CH().acParts || []).some(p => /\((light|medium|heavy) armour\)/.test(p.n) || p.shield);
+}
+// melee smites cast after the hit (2024 spells, the 2014 Divine Smite feature)
+const SMITE_MELEE = /^(Searing|Thunderous|Wrathful|Divine) Smite$/;
+function smiteReason(s) {
+  const c = C();
+  if (c.phase !== 'turn' || !SMITE_MELEE.test(spBase(s.n))) return null;
+  if (is14('smite') && !s.smite) return null; // 2014 smite spells are cast before the attack
+  const w = c.lastAtk && (CH().weapons || []).find(x => x.n === c.lastAtk);
+  return w && isRangedWpn(w) ? `Needs a melee hit — your last attack was with ${w.n}` : null;
+}
+function monkReason(o) {
+  if (!/^(Martial Arts Strike|Flurry of Blows)/.test(o.n)) return null;
+  if (/^Martial Arts/.test(o.n) && wearingArmour()) return "Martial Arts doesn't work in armour or with a shield";
+  const c = C();
+  if (is14('monk') && c.phase === 'turn' && !c.atkMax) return 'Take the Attack action first (2014)';
+  return null;
+}
+// what's going on in play that changes this choice
+function headsUp(o) {
+  const c = C(),
+    isSpell = o.lvl !== undefined,
+    out = [];
+  if (isSpell && o.conc && S.conc && !S.conc.startsWith('Held:') && spBase(S.conc) !== spBase(o.n))
+    out.push(`Ends your concentration on ${S.conc}`);
+  if (isSpell && c.phase === 'turn' && SMITE_MELEE.test(spBase(o.n)) && !is14('smite') && !c.lastAtk)
+    out.push('Cast it right after you hit with a melee attack');
+  return out;
+}
+// once per sheet, not on every item
+function invisBanner() {
+  return condOn('invisible')
+    ? `<div class="banner" style="margin-bottom:10px">You're invisible. If it's the Invisibility spell, it ends when you attack, ${is14('invis') ? '' : 'deal damage, '}or cast a spell (Greater Invisibility doesn't).</div>`
+    : '';
+}
+function ruleLines(o) {
+  const n = needLine(o),
+    h = headsUp(o);
+  return (n ? `<div class="need">${esc(n)}</div>` : '') + h.map(x => `<div class="heads">${esc(x)}</div>`).join('');
+}
 
 /* ---------- your spellbook: the spells you have, and which ones are prepared today ----------
    ch.spells holds what you can cast right now; ch.book holds the spells you have but didn't prepare.
