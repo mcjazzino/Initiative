@@ -7045,24 +7045,14 @@ function freeLeft() {
   return { sp: spells().filter(s => ok(s.res)), ft: feats().filter(f => ok(f.res) && FREE_FEAT.test(plain(f.d || ''))) };
 }
 function resStrip() {
+  // spell slots and free spells live on the Spells tile and sheet; the strip keeps class resources and companions
   const ch = CH(),
-    sl = Object.entries(ch.slots || {}).filter(([, x]) => x.max),
-    all = Object.values(ch.res || {}).filter(x => x.max),
-    free = all.filter(freeCast),
-    R = all.filter(x => !free.includes(x)),
-    nf = free.filter(x => x.cur > 0).length;
-  // companions: one tap away during a fight, not just from the menu
+    R = Object.values(ch.res || {}).filter(x => x.max && !freeCast(x));
   const pn = typeof pets === 'function' ? pets().length : 0,
     fam = !pn && typeof canFamiliar === 'function' && canFamiliar(),
     pet = pn || fam ? `<button class="rs petbtn" data-act="pets">${MI.paw}<b>Companions</b>${pn ? ' ' + pn : ''}</button>` : '';
-  if (!sl.length && !all.length) return pet ? `<div class="resstrip">${pet}</div>` : '';
-  const freeTag = free.length ? `<span class="${nf ? '' : 'out'}"><i>+</i>${nf} free</span>` : '',
-    slots = sl.length
-      ? `<span class="rs"><b>Spell Slots</b> ${sl.map(([k, x]) => `<span class="${x.max - x.used ? '' : 'out'}"><i>${k === 'P' ? 'Pact' : 'L' + k}</i> ${x.max - x.used}</span>`).join('<i> · </i>')}${freeTag ? '<i> · </i>' + freeTag : ''}</span>`
-      : free.length
-        ? `<span class="rs ${nf ? '' : 'out'}"><b>Free spells</b> ${nf}/${free.length}</span>`
-        : '';
-  return `<div class="resstrip"><button class="rsbtn" data-act="resOpen" aria-label="Spell slots and resources">${slots}${R.map(x => `<span class="rs ${x.cur ? '' : 'out'}"><b>${esc(resName(x.k))}</b> ${x.cur}/${x.max}</span>`).join('')}</button>${pet}</div>`;
+  if (!R.length) return pet ? `<div class="resstrip">${pet}</div>` : '';
+  return `<div class="resstrip"><button class="rsbtn" data-act="resOpen" aria-label="Class resources">${R.map(x => `<span class="rs ${x.cur ? '' : 'out'}"><b>${esc(resName(x.k))}</b> ${x.cur}/${x.max}</span>`).join('')}</button>${pet}</div>`;
 }
 function resSheet() {
   const ch = CH(),
