@@ -523,6 +523,16 @@ body.hasroll #rollbg{opacity:1;pointer-events:auto}
 .item .need,.item .heads{font-size:calc(13px * var(--fs,1));font-weight:600;line-height:1.4;margin-top:6px}
 .item .need{color:var(--mut)}.item .need::before{content:"◦ ";color:var(--dim)}
 .item .heads{color:var(--acct)}.item .heads::before{content:"→ "}
+
+.combo{display:inline-block;margin:5px 0 0 0;padding:2px 8px;border-radius:999px;font-size:calc(12px * var(--fs,1));font-weight:800;color:var(--acct);background:color-mix(in srgb,var(--acc) 15%,transparent)}
+.tile .combol{display:block;margin-top:5px;line-height:1.35;color:var(--acct);font-weight:700}
+.tile .combo{margin:0 3px 0 0;border-radius:6px;padding:1px 6px;font-size:calc(11px * var(--fs,1));letter-spacing:.04em;text-transform:uppercase;vertical-align:1px}
+.tile{min-width:0}
+.tile>div{min-width:0}
+.tile.glow{animation:comboGlow 1.8s ease-out 1}
+@keyframes comboGlow{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 70%,transparent);border-color:var(--acc)}35%{box-shadow:0 0 0 7px color-mix(in srgb,var(--acc) 30%,transparent);border-color:var(--acc)}100%{box-shadow:0 0 0 12px transparent}}
+@media (prefers-reduced-motion:reduce){.tile.glow{animation:none}}
+.combosec{color:var(--acct)}
 </style>
 </head>
 <body>
@@ -4272,6 +4282,8 @@ function featReason(o) {
   if (o.effect === 'quicken' && !is14('quicken') && c.cast.some(x => x.lvl > 0))
     return 'You already cast a level 1+ spell this turn';
   if (o.effect === 'surge' && c.action) return 'Use your Action first — this gives you a second one';
+  const cn = c.phase === 'turn' && !mk && comboNeed(o);
+  if (cn && !comboOpen(cn)) return cn === 'dash' ? 'Take the Dash action first' : 'Take the Attack action first';
   return null;
 }
 /* ---------- attunement ---------- */
@@ -4971,6 +4983,22 @@ function monkSync() {
     w.dmg = x && +x[1] < die ? `1d${die}${x[2]}` : w.dmgBase || w.dmg;
   });
 }
+// light the Bonus tile up once for a combo you haven't seen yet, as soon as the turn screen is in view
+function comboGlow() {
+  const el = document.querySelector('#app [data-combo]');
+  if (!el || sheetFn || document.body.classList.contains('hasroll')) return;
+  const c = C(),
+    seen = (c.flags.comboSeen = c.flags.comboSeen || []),
+    keys = el.dataset.combo.split('|'),
+    fresh = keys.filter(k => !seen.includes(k));
+  if (!fresh.length) return;
+  seen.push(...fresh);
+  save();
+  const t = el.closest('.tile');
+  t.classList.remove('glow');
+  void t.offsetWidth;
+  t.classList.add('glow');
+}
 function render() {
   syncDemoCD();
   monkSync();
@@ -4989,6 +5017,7 @@ function render() {
     sb.innerHTML = sheetFn();
     sb.scrollTop = y;
   }
+  comboGlow();
 }
 // the conditions you have, by name: the first two, then how many more
 function condNames() {
@@ -5297,7 +5326,12 @@ function turnView() {
   </button>
   <div class="tiles">
    ${tile('actions', I.sword, 'Actions', c.action ? 'Available' : 'Used: ' + esc(spentOn('action') || ''), !c.action)}
-   ${tile('bonus', I.bolt, 'Bonus', c.bonus ? (nBonus ? nBonus + ' available' : 'None you can use') : 'Used: ' + esc(spentOn('bonus') || ''), !c.bonus || !nBonus)}
+   ${(() => {
+     // a combo that just opened: named on the tile, and the tile lights up once when it first appears
+     const cb = combos(),
+       tag = cb.length ? `<span class="combol" data-combo="${esc(cb.map(x => x.k).join('|'))}"><span class="combo">Combo</span> ${esc(cb[0].n)}${cb.length > 1 ? ` +${cb.length - 1}` : ''}</span>` : '';
+     return tile('bonus', I.bolt, 'Bonus', (c.bonus ? (nBonus ? nBonus + ' available' : 'None you can use') : 'Used: ' + esc(spentOn('bonus') || '')) + tag, !c.bonus || !nBonus);
+   })()}
    ${(() => {
      const fl = freeLeft(),
        nf = fl.sp.length + fl.ft.length;
@@ -5316,8 +5350,8 @@ function chip(k, label) {
     w = spentOn(k);
   return `<button class="chip ${on ? '' : 'used'}" data-act="toggleEcon" data-arg="${k}"><b><i class="shp ${{ action: 'A', bonus: 'B', reaction: 'R' }[k]}"></i>${label}</b><span>${on ? 'Available' : esc(w || 'Used')}</span></button>`;
 }
-function tile(act, ic, t, sub, off) {
-  return `<button class="tile ${off ? 'off' : ''}" data-act="${act}"><div class="ic">${ic}</div><div><b>${t}</b><div class="sub">${sub}</div></div></button>`;
+function tile(act, ic, t, sub, off, cls = '') {
+  return `<button class="tile ${off ? 'off' : ''} ${cls}" data-act="${act}"><div class="ic">${ic}</div><div><b>${t}</b><div class="sub">${sub}</div></div></button>`;
 }
 
 function offView() {
@@ -5763,6 +5797,7 @@ function closeSheet() {
   $('#sheet').classList.remove('on');
   $('#scrim').classList.remove('on');
   if (wasBuilder) theme(); // back to your character's colour
+  comboGlow();
 }
 $('#scrim').onclick = closeSheet;
 
@@ -5890,13 +5925,13 @@ function offAvail() {
   const st = offState();
   return !!(st && st.opts && st.opts.some(w => offNick(w) || C().bonus));
 }
-function offhandBlock(onlyBonus) {
+function offhandBlock(onlyBonus, noHead) {
   const st = offState();
   if (!st) return '';
   const c = C(),
     old = is14('twf');
   if (onlyBonus && !(st.opts && st.opts.some(w => !offNick(w)))) return '';
-  const head = `<div class="xs sec" style="margin-top:14px">Extra attack · second weapon</div>`;
+  const head = noHead ? '' : `<div class="xs sec" style="margin-top:14px">Extra attack · second weapon</div>`;
   if (st.done) return head + `<div class="sm mut">You made your extra attack this turn.</div>`;
   if (st.wait)
     return (
@@ -6005,16 +6040,22 @@ function uaGrid() {
 }
 
 function bonusSheet() {
+  let fb = feats().filter(f => f.t === 'B'),
+    bs = spells().filter(s => s.t === 'B');
   const c = C(),
-    fb = feats().filter(f => f.t === 'B'),
-    bs = spells().filter(s => s.t === 'B'),
     bi = items().filter(i => i.t === 'B');
-  const all = fb.length + bs.length + bi.length;
-  return `${invisBanner()}${!c.bonus ? `<div class="card row" style="border-color:var(--line);align-items:flex-start"><div style="flex:1"><b>Bonus Action used${spentOn('bonus') ? ' on ' + esc(spentOn('bonus')) : ''}.</b> <span class="sm mut">You get one per turn.</span></div>${miniUndo('bonus')}</div>` : ''}
+  const all = fb.length + bs.length + bi.length,
+    cb = combos(),
+    cf = cb.filter(x => x.o).map(x => x.o),
+    hasOff = cb.some(x => x.k === 'off'),
+    comboGrp = cb.length ? `<div class="xs sec combosec">Combo · just opened</div>${hasOff ? offhandBlock(true, true) : ''}${cf.map(o => item(o)).join('')}` : '';
+  fb = fb.filter(f => !cf.some(x => x.n === f.n));
+  bs = bs.filter(f => !cf.some(x => x.n === f.n));
+  return `${invisBanner()}${comboGrp}${!c.bonus ? `<div class="card row" style="border-color:var(--line);align-items:flex-start"><div style="flex:1"><b>Bonus Action used${spentOn('bonus') ? ' on ' + esc(spentOn('bonus')) : ''}.</b> <span class="sm mut">You get one per turn.</span></div>${miniUndo('bonus')}</div>` : ''}
   ${is14('spellLimit') && bs.length && c.bonus && c.cast.some(x => x.t !== 'B' && !(x.t === 'A' && x.lvl === 0)) ? '<div class="banner" style="margin-top:8px">You already cast a non-cantrip spell, so the Bonus Action spell rule rules out Bonus Action spells.</div>' : ''}
   ${!all ? '<div class="empty" style="margin-top:10px">No bonus actions for this character right now.</div>' : ''}
   ${S.ws ? `<div class="xs sec">Wild Shape</div>${item({ _id: 'xrevert', n: 'Change back', t: 'B', d: 'Return to your normal form.' })}${is14('ws') && isMoon() ? item({ _id: 'xmoonheal', n: 'Combat Wild Shape: heal', t: 'B', d: 'Spend a spell slot: regain 1d8 HP per slot level.' }) : ''}` : ''}
-  ${offhandBlock(true)}
+  ${hasOff ? '' : offhandBlock(true)}
   ${fb.length ? `<div class="xs sec">Features</div>${fb.map(b => item(b)).join('')}` : ''}
   ${bs.length ? `<div class="xs sec">Spells</div>${bs.map(s => item(s)).join('')}` : ''}
   ${bi.length ? `<div class="xs sec">Items</div>${bi.map(it => item(it)).join('')}` : ''}`;
@@ -18190,6 +18231,42 @@ function smiteReason(s) {
   const w = c.lastAtk && (CH().weapons || []).find(x => x.n === c.lastAtk);
   return w && isRangedWpn(w) ? `Needs a melee hit — your last attack was with ${w.n}` : null;
 }
+// a Bonus Action that only opens up after something you did this turn (a combo)
+// 2024 spells cast as a Bonus Action right after a weapon hit
+const AFTER_HIT = { melee: /^(Divine|Searing|Thunderous|Wrathful|Shining|Blinding|Staggering|Banishing) Smite$/, ranged: /^(Hail of Thorns|Lightning Arrow)$/, weapon: /^Ensnaring Strike$/ };
+function comboNeed(o) {
+  if (!o || o.t !== 'B') return null;
+  const n = spBase(o.n || ''),
+    d = plain(String(o.d || ''));
+  if (o.lvl !== undefined) {
+    if (is14('smite')) return null;
+    return Object.keys(AFTER_HIT).find(k => AFTER_HIT[k].test(n)) || null;
+  }
+  if (is14('monk') && /^(Martial Arts Strike|Flurry of Blows)/.test(n)) return 'attack';
+  if (/(after|when) you take the Attack action|right after the Attack action|in the Attack action: one attack/i.test(d)) return 'attack';
+  if (/^When you Dash\b/i.test(d)) return 'dash';
+  return null;
+}
+function comboOpen(k) {
+  const c = C();
+  if (k === 'attack') return !!c.atkMax;
+  if (k === 'dash') return !!c.dash;
+  const w = c.lastAtk && (CH().weapons || []).find(x => x.n === c.lastAtk);
+  if (!c.lastAtk) return false;
+  if (k === 'weapon') return true;
+  return w ? (k === 'ranged') === !!isRangedWpn(w) : k === 'melee';
+}
+// what's open right now: [{ k, n, o }] — features from bonusOpts, plus the second-weapon attack
+function combos() {
+  const c = C();
+  if (c.phase !== 'turn' || !c.bonus) return [];
+  const L = bonusOpts()
+    .filter(o => comboNeed(o) && comboOpen(comboNeed(o)) && usableNow(o))
+    .map(o => ({ k: 'f:' + o.n, n: spBase(o.n).replace(/\s*\((bonus action|option)\)$/i, ''), o }));
+  const st = offState();
+  if (st && st.opts && st.opts.some(w => !offNick(w))) L.unshift({ k: 'off', n: 'Off-hand attack' });
+  return L;
+}
 function monkReason(o) {
   if (!/^(Martial Arts Strike|Flurry of Blows)/.test(o.n)) return null;
   if (/^Martial Arts/.test(o.n) && wearingArmour()) return "Martial Arts doesn't work in armour or with a shield";
@@ -19780,6 +19857,11 @@ function rollCard(m) {
     if (die && hasP('Savage Attacks') && !/bow|crossbow|sling|dart/i.test(RC.name)) auto(`Savage Attacks: +1d${die} on a crit`, `1d${die}`, { critOnly: true });
   }
   {
+    // 2024 spells that follow a hit (smites, Hail of Thorns…): a reminder; they're cast from the Bonus Action list
+    const cs = spells().filter(s => !/^Divine Smite$/.test(spBase(s.n)) && /^(melee|ranged|weapon)$/.test(comboNeed(s) || '') && comboOpen(comboNeed(s)) && usableNow(s));
+    if (cs.length) RC.notes.push({ html: `<span class="mut">Hit? <b>${cs.map(s => esc(spBase(s.n))).join(', ')}</b> can follow it as your Bonus Action: it's under Bonus.</span>`, ex: null });
+  }
+  {
     // the free Divine Smite counts too, and says so: the easiest one to forget mid-fight
     const dsFree = CH().spells.find(s => s.smite && s.res && (CH().res[s.res] || {}).cur > 0);
     if (palLvl() >= 2 && !/^(Unarmed|Natural)/i.test(RC.name) && (dsFree || Object.values(CH().slots || {}).some(s => (s.max || 0) > (s.used || 0))))
@@ -19869,6 +19951,7 @@ function rollClose() {
   RC = null;
   $('#roll').classList.remove('on');
   document.body.classList.remove('hasroll');
+  comboGlow();
 }
 // tapping the card closes it, unless it has dice buttons to tap
 function rollTap() {
