@@ -533,6 +533,11 @@ body.hasroll #rollbg{opacity:1;pointer-events:auto}
 @keyframes comboGlow{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 70%,transparent);border-color:var(--acc)}35%{box-shadow:0 0 0 7px color-mix(in srgb,var(--acc) 30%,transparent);border-color:var(--acc)}100%{box-shadow:0 0 0 12px transparent}}
 @media (prefers-reduced-motion:reduce){.tile.glow{animation:none}}
 .combosec{color:var(--acct)}
+
+.react .combol{display:block;margin-top:8px}
+.react .combo{border-radius:6px;padding:1px 7px;font-size:calc(11px * var(--fs,1));letter-spacing:.04em;text-transform:uppercase}
+.react.glow{animation:comboGlow 1.8s ease-out 1}
+@media (prefers-reduced-motion:reduce){.react.glow{animation:none}}
 </style>
 </head>
 <body>
@@ -4994,7 +4999,7 @@ function comboGlow() {
   if (!fresh.length) return;
   seen.push(...fresh);
   save();
-  const t = el.closest('.tile');
+  const t = el.closest('.tile, .react');
   t.classList.remove('glow');
   void t.offsetWidth;
   t.classList.add('glow');
@@ -5357,9 +5362,11 @@ function tile(act, ic, t, sub, off, cls = '') {
 function offView() {
   const c = C(),
     rx = allReactions(),
-    nR = rx.filter(usableNow).length;
+    nR = rx.filter(usableNow).length,
+    rc = reactCombos(),
+    rcTag = rc.length ? `<span class="combol" data-combo="${esc(rc.map(x => x.k).join('|'))}"><span class="combo">Combo</span></span>` : '';
   const sa = !S.ws && feats().find(f => f.kind === 'sneak');
-  const reactList = `<div class="xs sec" id="reactList">Reactions${S.ws ? ` · as ${esc(S.ws.n)}` : ''}</div>${rx.map(r => item(r)).join('')}${sa ? `<div class="xs sec">On a hit</div>${item(sa)}` : ''}`;
+  const reactList = `${rc.length ? `<div class="xs sec combosec" id="reactList">Combo · you just took a hit</div>${rc.map(x => item(x.o)).join('')}` : ''}<div class="xs sec" ${rc.length ? '' : 'id="reactList"'}>Reactions${S.ws ? ` · as ${esc(S.ws.n)}` : ''}</div>${rx.filter(r => !rc.some(x => x.o.n === r.n)).map(r => item(r)).join('')}${sa ? `<div class="xs sec">On a hit</div>${item(sa)}` : ''}`;
   return (
     header(
       `<div class="row between" style="margin-top:12px"><span class="xs mut">${c.round ? `Round ${c.round} · ` : ''}Waiting for your turn</span>${edBadge()}</div>`
@@ -5367,7 +5374,7 @@ function offView() {
     `${S.dying ? `<div style="margin-top:12px">${dyingPanel()}</div>` : ''}
   <button class="react ${c.reaction ? '' : 'used'}" style="margin-top:12px;width:100%;display:block" data-act="toReactions">
    <div class="ring">${I.shield}</div>
-   <div class="display" style="font-size:calc(20px * var(--fs,1));font-weight:700">${c.reaction ? 'Reaction Ready' : 'Reaction Used'}</div>
+   <div class="display" style="font-size:calc(20px * var(--fs,1));font-weight:700">${c.reaction ? 'Reaction Ready' : 'Reaction Used'}</div>${rcTag}
    <div class="sm mut" style="margin-top:4px">${c.reaction ? `You can respond once before your next turn${nR ? ` · <b style="color:var(--acct)">${c.held.length ? 'see held actions & ' : ''}${nR} option${nR > 1 ? 's' : ''} below ↓</b>` : ''}` : `${spentOn('reaction') === 'Surprised' ? 'Surprised — no reactions until your first turn ends' : `Used on ${esc(spentOn('reaction') || 'a reaction')} · back at the start of your turn`}`}</div>
   </button>
   ${resStrip()}
@@ -10907,6 +10914,8 @@ const ACT = {
     let lostConc = null,
       relent = null;
     if (k === 'dmg') {
+      // a hit just landed: reactions that strike back become a combo until you react or your turn starts
+      if (v > 0) C().flags.hurt = true;
       let r = v;
       const t = Math.min(hp.temp, r);
       hp.temp -= t;
@@ -18266,6 +18275,23 @@ function combos() {
   const st = offState();
   if (st && st.opts && st.opts.some(w => !offNick(w))) L.unshift({ k: 'off', n: 'Off\u2011hand attack' });
   return L;
+}
+// reactions that answer a hit or damage you just took (Hellish Rebuke, Retaliation, Wrath of the Storm…):
+// the ones that strike back, not the ones that shrink the damage (those belong before you enter it)
+function reactHurt(o) {
+  if (!o || o.t !== 'R') return false;
+  if (/^Hellish Rebuke$/i.test(spBase(o.n || ''))) return true;
+  if (o.lvl !== undefined) return false;
+  const d = plain(String(o.d || '')),
+    m = d.match(/^(?:While [^:]*?,\s*)?when (?:a creature|an attacker|an enemy)[^:]*?(?:damages you|hits you)[^:]*:\s*(.*)$/i);
+  return !!m && !/halve|reduce|resistance|take none|instead|temporary HP/i.test(m[1]);
+}
+function reactCombos() {
+  const c = C();
+  if (!c.reaction || !c.flags.hurt) return [];
+  return allReactions()
+    .filter(o => reactHurt(o) && usableNow(o))
+    .map(o => ({ k: 'r:' + o.n, n: spBase(o.n), o }));
 }
 function monkReason(o) {
   if (!/^(Martial Arts Strike|Flurry of Blows)/.test(o.n)) return null;
