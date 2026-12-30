@@ -5329,7 +5329,7 @@ function turnView() {
    ${(() => {
      // a combo that just opened: named on the tile, and the tile lights up once when it first appears
      const cb = combos(),
-       tag = cb.length ? `<span class="combol" data-combo="${esc(cb.map(x => x.k).join('|'))}"><span class="combo">Combo</span> ${esc(cb[0].n)}${cb.length > 1 ? ` +${cb.length - 1}` : ''}</span>` : '';
+       tag = cb.length ? `<span class="combol" data-combo="${esc(cb.map(x => x.k).join('|'))}"><span class="combo">Combo</span></span>` : '';
      return tile('bonus', I.bolt, 'Bonus', (c.bonus ? (nBonus ? nBonus + ' available' : 'None you can use') : 'Used: ' + esc(spentOn('bonus') || '')) + tag, !c.bonus || !nBonus);
    })()}
    ${(() => {
