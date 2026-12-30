@@ -5085,7 +5085,11 @@ function turnView() {
   <div class="tiles">
    ${tile('actions', I.sword, 'Actions', c.action ? 'Available' : 'Used: ' + esc(spentOn('action') || ''), !c.action)}
    ${tile('bonus', I.bolt, 'Bonus', c.bonus ? (nBonus ? nBonus + ' available' : 'None you can use') : 'Used: ' + esc(spentOn('bonus') || ''), !c.bonus || !nBonus)}
-   ${tile('spells', I.spark, 'Spells', S.ws ? 'Not in beast form' : ch.spells.length ? (castable ? castable + ' castable' : 'None castable') : 'No spells', !castable)}
+   ${(() => {
+     const fl = freeLeft(),
+       nf = fl.sp.length + fl.ft.length;
+     return tile('spells', I.spark, 'Spells', S.ws ? 'Not in beast form' : ch.spells.length ? (castable ? castable + ' castable' : 'None castable') + (nf ? ` · ${nf}\u00a0free` : '') : 'No spells', !castable && !nf);
+   })()}
    ${tile('inventory', I.bag, 'Inventory', S.ws ? 'Merged into form' : nItems + (nItems === 1 ? ' item' : ' items'), !!S.ws)}
   </div>
   ${condCard()}${c.status.length || c.held.length || S.cond.prone || condList().length || S.rage ? `<div class="status">${S.rage ? `<span class="tag a">Raging · +${rageDmg()} STR damage · resist B/P/S${is14('rage') ? ` · round ${S.rage.rounds}/10` : ''}</span>` : ''}${S.cond.prone ? `<button class="tag warn" style="border:0" data-act="use" data-arg="xstand">Prone · tap to stand up (${Math.floor((S.ws ? beast().sp.walk || 0 : CH().speed) / 2)} ft)</button>` : ''}${condTags()}${c.status.map(s => `<span class="tag a">${esc(s)}</span>`).join('')}${c.held.length ? `<span class="tag warn">${c.held.length} held action</span>` : ''}</div>` : ''}
@@ -5814,8 +5818,14 @@ function spellsSheet() {
       (spellFilter === 'all' || (spellFilter === 'now' ? usableNow(s) : effT(s) === spellFilter)) &&
       (spellLvl === 'all' || (s.lvl || 0) === +spellLvl)
   );
+  const fl = freeLeft(),
+    freeSp = list.filter(s => fl.sp.some(x => x.n === s.n)),
+    freeFt = spellLvl === 'all' ? fl.ft.filter(f => spellFilter === 'all' || (spellFilter === 'now' ? usableNow(f) : effT(f) === spellFilter)) : [],
+    freeGrp = freeSp.length + freeFt.length
+      ? `<div class="xs sec freesec">Free to cast · no slot needed</div>${[...freeSp.map(s => item(s, s.t === 'F' ? { btn: 'Smite' } : {})), ...freeFt.map(f => item(f))].join('')}`
+      : '';
   const byLvl = {};
-  list.forEach(s => (byLvl[s.lvl] = byLvl[s.lvl] || []).push(s));
+  list.filter(s => !freeSp.includes(s)).forEach(s => (byLvl[s.lvl] = byLvl[s.lvl] || []).push(s));
   const ruleLine =
     c.phase === 'turn'
       ? is14('spellLimit')
@@ -5880,7 +5890,7 @@ function spellsSheet() {
     .join('')}</div>
   ${lvls.length > 1 ? `<div class="filters lvls"><span class="xs mut">Level</span>${[['all', 'All'], ...lvls.map(l => [String(l), l ? String(l) : 'Cantrips'])].map(([k, l]) => `<button class="${String(spellLvl) === k ? 'on' : ''}" data-act="slvl" data-arg="${k}">${l}</button>`).join('')}</div>` : ''}
   ${S.conc ? `<div class="tag warn" style="display:inline-block;margin:6px 0">Concentrating on ${esc(S.conc)} — a new concentration spell ends it</div>` : ''}
-  ${
+  ${freeGrp}${
     Object.keys(byLvl)
       .sort((a, b) => a - b)
       .map(
@@ -5888,6 +5898,7 @@ function spellsSheet() {
           `<div class="xs sec">${+l ? 'Level ' + l : 'Cantrips'}</div>${byLvl[l].map(s => item(s, s.t === 'F' ? { btn: 'Smite' } : {})).join('')}`
       )
       .join('') ||
+    freeGrp ||
     (spellFilter === 'now'
       ? '<div class="empty">Nothing you can cast with what\'s left this turn. Check <b>All</b> to see everything.</div>'
       : `<div class="empty">No spells in this filter${spellLvl !== 'all' ? ` at ${+spellLvl ? 'level ' + spellLvl : 'cantrip level'}` : ''}.</div>`)
@@ -6810,8 +6821,15 @@ function freeCast(x) {
   return (
     CH().spells.some(s => s.res === x.k) ||
     /^sp[A-Z]/.test(x.k) ||
-    feats().some(f => f.res === x.k && /^Cast .+ without (a|using a) (spell )?slot/i.test(plain(f.d || '')))
+    feats().some(f => f.res === x.k && FREE_FEAT.test(plain(f.d || '')))
   );
+}
+// free casts you still have: spells with a free use left, and features that cast one (Faithful Steed)
+const FREE_FEAT = /^Cast .+ without (a|using a) (spell )?slot/i;
+function freeLeft() {
+  const ch = CH(),
+    ok = k => k && ch.res[k] && ch.res[k].cur > 0 && freeCast(ch.res[k]);
+  return { sp: spells().filter(s => ok(s.res)), ft: feats().filter(f => ok(f.res) && FREE_FEAT.test(plain(f.d || ''))) };
 }
 function resStrip() {
   const ch = CH(),
@@ -18844,8 +18862,12 @@ function rollCard(m) {
     }
     if (die && hasP('Savage Attacks') && !/bow|crossbow|sling|dart/i.test(RC.name)) auto(`Savage Attacks: +1d${die} on a crit`, `1d${die}`, { critOnly: true });
   }
-  if (palLvl() >= 2 && !/^(Unarmed|Natural)/i.test(RC.name) && Object.values(CH().slots || {}).some(s => (s.max || 0) > (s.used || 0)))
-    RC.notes.push({ html: '', ex: { label: 'Divine Smite: 2d8 radiant (+1d8 per slot level above 1st)', expr: '2d8', dice: true } });
+  {
+    // the free Divine Smite counts too, and says so: the easiest one to forget mid-fight
+    const dsFree = CH().spells.find(s => s.smite && s.res && (CH().res[s.res] || {}).cur > 0);
+    if (palLvl() >= 2 && !/^(Unarmed|Natural)/i.test(RC.name) && (dsFree || Object.values(CH().slots || {}).some(s => (s.max || 0) > (s.used || 0))))
+      RC.notes.push({ html: '', ex: { label: `Divine Smite: 2d8 radiant (+1d8 per slot level above 1st)${dsFree ? ' · free use left' : ''}`, expr: '2d8', dice: true } });
+  }
   rollShow(true);
   return true;
 }
