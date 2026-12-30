@@ -11515,6 +11515,29 @@ const CANT = {
 };
 // higher-level spells the app's built-in lists don't carry: [level, cast time, concentration, text, text in 2014 if different]
 const EXTRA_SP = {
+  // cleric list, levels 1–3: utility and out-of-combat spells, so the whole list can be prepared
+  "Ceremony": [1, 'A', 0, "Ritual (25 gp of powdered silver, consumed). Perform one rite on a creature or object you touch: atonement, bless water, coming of age, dedication, funeral rite or wedding."],
+  "Create or Destroy Water": [1, 'A', 0, "Create up to 10 gallons of clean water within 30 ft, or destroy up to 10 gallons of water (or the fog in a 30-ft cube). +10 gallons per slot level above 1st."],
+  "Detect Evil and Good": [1, 'A', 1, "For up to 10 minutes, sense aberrations, celestials, elementals, fey, fiends and undead within 30 ft and where they are, plus places that are consecrated or desecrated. Blocked by 1 ft of stone, 1 inch of metal, a thin sheet of lead, or 3 ft of wood or dirt."],
+  "Detect Poison and Disease": [1, 'A', 1, "Ritual. For up to 10 minutes, sense poisons, poisonous or venomous creatures, and magical contagions within 30 ft, with their location and kind."],
+  "Purify Food and Drink": [1, 'A', 0, "Ritual. Nonmagical food and drink in a 5-ft-radius sphere within 10 ft is made free of poison and rot."],
+  "Continual Flame": [2, 'A', 0, "An object you touch sheds bright light in a 20-ft radius and dim light 20 ft beyond, a flame that gives no heat. It lasts until dispelled (ruby dust worth 50 gp, consumed)."],
+  "Find Traps": [2, 'A', 0, "You sense whether any trap is within 120 ft and in your line of sight: you learn there is one and its general nature, not where it is."],
+  "Locate Object": [2, 'A', 1, "For up to 10 minutes, sense the direction of an object you know, or the nearest object of a kind you name, within 1,000 ft. Blocked by a thin sheet of lead."],
+  "Prayer of Healing": [2, 'O', 0, "Cast over 10 minutes. Up to five creatures that stay within 30 ft for the whole casting gain the benefits of a Short Rest and regain 2d8 HP. A creature can't benefit again until it finishes a Long Rest. +1d8 per slot level above 2nd.", "Cast over 10 minutes. Up to six creatures you can see within 30 ft each regain 2d8 + your spellcasting modifier HP. No effect on undead or constructs. +1d8 per slot level above 2nd."],
+  "Protection from Poison": [2, 'A', 0, "A creature you touch: its Poisoned condition ends. For 1 hour it has advantage on saves to avoid or end being poisoned, and resistance to poison damage.", "A creature you touch: one poison affecting it is neutralized. For 1 hour it has advantage on saves against being poisoned, and resistance to poison damage."],
+  "Create Food and Water": [3, 'A', 0, "Create 45 lb of food and 30 gallons of fresh water within 30 ft: enough for fifteen humanoids or five steeds for 24 hours. The food spoils after 24 hours."],
+  "Daylight": [3, 'A', 0, "For 1 hour, a 60-ft-radius sphere of bright light (and 60 ft of dim light beyond) shines from a point within 60 ft, or from an object you touch. It dispels magical darkness of 3rd level or lower that it overlaps."],
+  "Feign Death": [3, 'A', 0, "Ritual. A willing creature you touch appears dead for 1 hour: it's blinded and incapacitated, its speed is 0, and it has resistance to all damage except psychic."],
+  "Glyph of Warding": [3, 'O', 0, "Cast over 1 hour (diamond dust worth 200 gp, consumed). Inscribe a glyph that goes off when its trigger happens: an explosion of 5d8 acid, cold, fire, lightning or thunder in a 20-ft sphere (DEX save for half), or a stored spell of 3rd level or lower. +1d8 per slot level above 3rd."],
+  "Life Transference": [3, 'A', 0, "You take 4d8 necrotic damage, which can't be reduced, and one creature you can see within 30 ft regains HP equal to twice the necrotic damage. +1d8 per slot level above 3rd."],
+  "Magic Circle": [3, 'O', 0, "Cast over 1 minute (holy water or powdered silver and iron worth 100 gp, consumed). For 1 hour, a 10-ft-radius, 20-ft-tall cylinder against celestials, elementals, fey, fiends or undead (pick one or more): they can't willingly enter it, have disadvantage on attacks against those inside, and can't charm, frighten or possess them. Or reverse it to keep one inside. +1 hour per slot level above 3rd."],
+  "Meld into Stone": [3, 'A', 0, "Ritual. Step into a stone object or surface big enough to hold you, for up to 8 hours. You can't see out, and can leave the way you came. Heavy damage to the stone can push you out."],
+  "Remove Curse": [3, 'A', 0, "Every curse on a creature or object you touch ends. A cursed magic item stays cursed, but its owner is freed from it and can let it go."],
+  "Tongues": [3, 'A', 0, "For 1 hour, a creature you touch understands any spoken language it hears, and anyone who knows a language understands it when it speaks."],
+  "Water Walk": [3, 'A', 0, "Ritual. For 1 hour, up to ten willing creatures you can see within 30 ft can move across any liquid surface as if it were solid ground."],
+  "Clairvoyance": [3, 'O', 1, "Cast over 10 minutes (a focus worth 100 gp). For up to 10 minutes, an invisible sensor appears within 1 mile at a place you know or can see. You see or hear through it, and switch senses with an action."],
+  "Spirit Shroud": [3, 'B', 1, "For up to 1 minute, your attacks against a creature within 10 ft deal +1d8 radiant, necrotic or cold damage on a hit, and a creature that takes it can't regain HP until the start of your next turn. Creatures you choose that start their turn within 10 ft of you have their speed reduced by 10 ft. +1d8 per two slot levels above 3rd."],
   // dunamancy (Explorer's Guide to Wildemount): open to Chronurgy and Graviturgy wizards, or by your DM
   'Gift of Alacrity': [1, 'O', 0, 'Cast over 1 minute. A willing creature you touch adds 1d8 to its initiative rolls for 8 hours.'],
   'Magnify Gravity': [1, 'A', 0, 'A 10-ft-radius sphere within 60 ft: CON save or 2d8 force and its speed is halved until the end of its next turn (half damage, speed normal, on a success). +1d8 per slot level above 1st.'],
@@ -17687,6 +17710,28 @@ function ruleLines(o) {
 // which class lists each library spell is on (5e 2014 lists with the Tasha's additions, checked against
 // dnd5e.wikidot.com). B Bard, C Cleric, D Druid, P Paladin, R Ranger, S Sorcerer, K Warlock, W Wizard, A Artificer
 const SPCL = {
+  "ceremony": "CP",
+  "create or destroy water": "CD",
+  "detect evil and good": "CP",
+  "detect poison and disease": "CDPR",
+  "purify food and drink": "CDPA",
+  "continual flame": "CDWA",
+  "find traps": "CDR",
+  "locate object": "BCDPRW",
+  "prayer of healing": "C",
+  "protection from poison": "CDPRA",
+  "create food and water": "CPA",
+  "daylight": "CDPRS",
+  "feign death": "BCDW",
+  "glyph of warding": "BCWA",
+  "life transference": "CW",
+  "magic circle": "CPKW",
+  "meld into stone": "CDR",
+  "remove curse": "CPKW",
+  "tongues": "BCSKW",
+  "water walk": "CDRSA",
+  "clairvoyance": "BCSW",
+  "spirit shroud": "CPKW",
   "absorb elements": "DWRSA",
   "alarm": "WRA",
   "animal friendship": "DRB",
@@ -17845,6 +17890,7 @@ const SPCL = {
 };
 // the 2024 Player's Handbook changed a few class lists (wargamer.com changelogs, checked per class)
 const SPCL24 = {
+  'prayer of healing': '+P',
   aid: '+D',
   'greater restoration': '+P',
   'dispel magic': '+R',
