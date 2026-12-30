@@ -6678,7 +6678,32 @@ function hpSheet() {
   })()}
   <div class="stepper" style="grid-template-columns:1fr 1fr 1fr"><button data-act="hpDo" data-arg="dmg" style="color:var(--bad)">Damage${S.rage || (CH().resist || []).length ? ' (full)' : ''}</button><button data-act="hpDo" data-arg="heal" style="color:var(--ok)">Heal</button><button data-act="hpDo" data-arg="temp">Temp HP</button></div>
   ${damageHints()}
-  ${S.conc ? `<p class="sm mut">Taking damage while concentrating on <b style="color:var(--txt)">${esc(S.conc)}</b> calls for a CON save — the app shows the DC.</p>` : ''}`;
+  ${S.conc ? `<p class="sm mut">Taking damage while concentrating on <b style="color:var(--txt)">${esc(S.conc)}</b> calls for a CON save — the app shows the DC.</p>` : ''}
+  ${healList()}`;
+}
+// every way this character can heal, in one place: the same items as in Actions, Bonus, Spells and Inventory
+const HEAL_FEAT = /^(Lay on Hands|Second Wind|Wholeness of Body|Channel Divinity: (Preserve Life|Divine Spark)|Healing Light|Rite Focus: healing)/;
+function healOpts() {
+  const isHeal = s => {
+    try {
+      return ((spdEntry(s) || spdFromFacts(s) || {}).k || '') === 'heal';
+    } catch (e) {
+      return false;
+    }
+  };
+  const order = o => ({ B: 0, A: 1, R: 2 })[effT ? effT(o) : o.t] ?? 3;
+  return [
+    ...feats().filter(f => HEAL_FEAT.test(f.n) || (['A', 'B'].includes(f.t) && /^(Regain|Heal)\b/.test(plain(f.d || '')))),
+    ...spells().filter(isHeal),
+    ...items().filter(it => /heal/i.test(it.n) && (it.potion || /potion|elixir/i.test(it.n)))
+  ].sort((a, b) => order(a) - order(b));
+}
+function healList() {
+  if (S.ws && is14('ws')) return '';
+  const o = healOpts(),
+    idle = C().phase === 'idle';
+  if (!o.length && !idle) return '';
+  return `<div class="xs sec">Ways to heal</div>${o.map(x => item(x)).join('') || '<div class="empty">Nothing on this character heals in a fight. A Healing Potion would.</div>'}${idle ? `<p class="sm mut" style="margin-top:8px">Out of combat, a <button class="sm" style="text-decoration:underline" data-act="restSheet">Short Rest</button> lets you spend Hit Dice to heal.</p>` : ''}`;
 }
 function songDie() {
   const ch = CH();
@@ -6780,25 +6805,45 @@ function mcSheet() {
   return `<button class="backlink" data-act="back">‹ Back</button>${m.map(x => `<div class="wpn"><div style="flex:1"><b>${esc(x.c.n)} ${x.c.lvl}</b><div class="sm mut">Needs ${esc(x.txt)}</div>${x.ok ? '' : `<div class="sm" style="color:var(--warn)">Not met: ${esc(x.miss.join(', '))}</div>`}</div><span class="tag ${x.ok ? 'ok' : 'warn'}">${x.ok ? '✓ Met' : 'Check with DM'}</span></div>`).join('')}<div class="sm mut" style="margin-top:8px">Based on your current scores. You need these to take a level in a class, and to leave your current one.</div>`;
 }
 // spell slots and limited uses, where you can see them mid-fight (Joy's playtest)
+// once-a-rest free spells (Divine Smite, Faithful Steed, Misty Step from a feat…) live with your spell slots
+function freeCast(x) {
+  return (
+    CH().spells.some(s => s.res === x.k) ||
+    /^sp[A-Z]/.test(x.k) ||
+    feats().some(f => f.res === x.k && /^Cast .+ without (a|using a) (spell )?slot/i.test(plain(f.d || '')))
+  );
+}
 function resStrip() {
   const ch = CH(),
     sl = Object.entries(ch.slots || {}).filter(([, x]) => x.max),
-    R = Object.values(ch.res || {}).filter(x => x.max);
+    all = Object.values(ch.res || {}).filter(x => x.max),
+    free = all.filter(freeCast),
+    R = all.filter(x => !free.includes(x)),
+    nf = free.filter(x => x.cur > 0).length;
   // companions: one tap away during a fight, not just from the menu
   const pn = typeof pets === 'function' ? pets().length : 0,
     fam = !pn && typeof canFamiliar === 'function' && canFamiliar(),
     pet = pn || fam ? `<button class="rs petbtn" data-act="pets">${MI.paw}<b>Companions</b>${pn ? ' ' + pn : ''}</button>` : '';
-  if (!sl.length && !R.length) return pet ? `<div class="resstrip">${pet}</div>` : '';
-  const slots = sl.length ? `<span class="rs"><b>Spell Slots</b> ${sl.map(([k, x]) => `<span class="${x.max - x.used ? '' : 'out'}"><i>${k === 'P' ? 'Pact' : 'L' + k}</i> ${x.max - x.used}</span>`).join('<i> · </i>')}</span>` : '';
+  if (!sl.length && !all.length) return pet ? `<div class="resstrip">${pet}</div>` : '';
+  const freeTag = free.length ? `<span class="${nf ? '' : 'out'}"><i>+</i>${nf} free</span>` : '',
+    slots = sl.length
+      ? `<span class="rs"><b>Spell Slots</b> ${sl.map(([k, x]) => `<span class="${x.max - x.used ? '' : 'out'}"><i>${k === 'P' ? 'Pact' : 'L' + k}</i> ${x.max - x.used}</span>`).join('<i> · </i>')}${freeTag ? '<i> · </i>' + freeTag : ''}</span>`
+      : free.length
+        ? `<span class="rs ${nf ? '' : 'out'}"><b>Free spells</b> ${nf}/${free.length}</span>`
+        : '';
   return `<div class="resstrip"><button class="rsbtn" data-act="resOpen" aria-label="Spell slots and resources">${slots}${R.map(x => `<span class="rs ${x.cur ? '' : 'out'}"><b>${esc(resName(x.k))}</b> ${x.cur}/${x.max}</span>`).join('')}</button>${pet}</div>`;
 }
 function resSheet() {
   const ch = CH(),
     sl = ch.slots || {},
     keys = Object.keys(sl).filter(k => sl[k].max),
-    R = Object.values(ch.res || {}).filter(x => x.max);
+    all = Object.values(ch.res || {}).filter(x => x.max),
+    free = all.filter(freeCast),
+    R = all.filter(x => !free.includes(x)),
+    row = x => `<div class="wpn"><b>${esc(resName(x.k))}</b><div class="row"><button class="iconbtn" style="width:36px;height:36px" data-act="resAdj" data-arg="${x.k}|-1" aria-label="One less">−</button><span class="num" style="min-width:52px;text-align:center">${x.cur}/${x.max}</span><button class="iconbtn" style="width:36px;height:36px" data-act="resAdj" data-arg="${x.k}|1" aria-label="One more">+</button></div></div>`;
   return `${keys.length ? `<div class="card"><div class="xs mut" style="margin-bottom:10px">Spell slots · tap to adjust</div><div class="slots">${keys.map(k => { const x = sl[k]; return `<div class="slotrow"><span class="lv">${k === 'P' ? 'Pact L' + x.lvl : 'Level ' + k}</span>${Array.from({ length: x.max }, (_, i) => `<button class="pip ${i < x.max - x.used ? '' : 'u'}" data-act="slot" data-arg="${k}|${i}"></button>`).join('')}<span class="mut sm" style="margin-left:auto">${x.max - x.used}/${x.max}</span></div>`; }).join('')}</div></div>` : ''}
-  ${R.length ? `<div class="mgrp mres" style="margin-top:10px">${R.map(x => `<div class="wpn"><b>${esc(resName(x.k))}</b><div class="row"><button class="iconbtn" style="width:36px;height:36px" data-act="resAdj" data-arg="${x.k}|-1" aria-label="One less">−</button><span class="num" style="min-width:52px;text-align:center">${x.cur}/${x.max}</span><button class="iconbtn" style="width:36px;height:36px" data-act="resAdj" data-arg="${x.k}|1" aria-label="One more">+</button></div></div>`).join('')}</div>` : ''}
+  ${free.length ? `<div class="xs sec">Free spells · no slot needed</div><div class="mgrp mres">${free.map(row).join('')}</div>` : ''}
+  ${R.length ? `${free.length || keys.length ? '<div class="xs sec">Class resources</div>' : ''}<div class="mgrp mres">${R.map(row).join('')}</div>` : ''}
   <p class="sm mut" style="margin-top:10px">The app counts these as you use things. Match them to your sheet if they drift.</p>`;
 }
 function menuSheet() {
