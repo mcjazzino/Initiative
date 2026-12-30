@@ -18264,7 +18264,7 @@ function combos() {
     .filter(o => comboNeed(o) && comboOpen(comboNeed(o)) && usableNow(o))
     .map(o => ({ k: 'f:' + o.n, n: spBase(o.n).replace(/\s*\((bonus action|option)\)$/i, ''), o }));
   const st = offState();
-  if (st && st.opts && st.opts.some(w => !offNick(w))) L.unshift({ k: 'off', n: 'Off-hand attack' });
+  if (st && st.opts && st.opts.some(w => !offNick(w))) L.unshift({ k: 'off', n: 'Off\u2011hand attack' });
   return L;
 }
 function monkReason(o) {
