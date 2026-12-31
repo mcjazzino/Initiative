@@ -2823,6 +2823,7 @@ function spTxt(s) {
 
 // summaries checked against the SRD 5.1 (2014) and SRD 5.2 (2024): t/c/d for both editions, or t14/c14/d14 and t24/c24/d24
 const SPFIX = {
+ "ceremony": {"t": "O"},
  "blade ward": {"c14": 0, "c24": 1},
  "hail of thorns": {"t": "B", "c14": 1, "c24": 0, "d14": "Bonus Action. The next time you hit with a ranged weapon attack, the target and each creature within 5 ft of it: DEX save or 1d10 piercing (half on a success). +1d10 per slot level above 1st.", "d24": "Bonus Action right after you hit with a ranged weapon: the target and each creature within 5 ft of it make a DEX save or take 1d10 piercing (half on a success). +1d10 per slot level above 1st."},
  "lightning arrow": {"c14": 1, "c24": 0, "d14": "Bonus Action, up to 1 minute. Your next ranged weapon attack: the ammunition turns to lightning and deals 4d8 lightning on a hit (half on a miss) instead of its damage. Each creature within 10 ft of the target: DEX save or 2d8 lightning (half on a success). +1d8 to both per slot level above 3rd.", "d24": "Bonus Action right after a ranged weapon attack, hit or miss: the target takes 4d8 lightning on a hit (half on a miss) instead of the weapon's damage. Each creature within 10 ft of the target: DEX save or 2d8 lightning (half on a success). +1d8 to both per slot level above 3rd."},
@@ -4246,6 +4247,8 @@ function costFree(t) {
 /* --- edition-aware spell legality --- */
 function effT(s) {
   const c = C();
+  // a spell that takes longer than an Action (Prayer of Healing, Find Steed…): in a fight, casting it takes your Action every turn
+  if (s.t === 'O' && s.lvl !== undefined && c.phase === 'turn') return 'A';
   return s.t === 'A' && c.flags.quicken && c.bonus ? 'B' : s.t;
 }
 function spellReason(s) {
@@ -5603,6 +5606,10 @@ function castSpell(s, slotKey) {
     quick = true;
   }
   if (t !== 'F' && !spend(t, s.n)) return;
+  if (s.t === 'O' && c.phase === 'turn')
+    toast(
+      `<b>${esc(s.n)}</b> takes longer than an Action: use your Action on it every turn, and keep concentrating, until the casting time has passed${S.conc ? `. That ends your concentration on <b>${esc(S.conc)}</b>` : ''}`
+    );
   if (quick) {
     c.flags.quicken = false;
     c.flags.quickenedCast = true;
