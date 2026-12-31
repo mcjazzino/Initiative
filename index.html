@@ -546,6 +546,13 @@ body.hasroll #rollbg{opacity:1;pointer-events:auto}
 
 .cfdup{margin-top:9px;padding:9px 11px;border-radius:12px;background:color-mix(in srgb,var(--acc) 9%,transparent);font-size:calc(13px * var(--fs,1));line-height:1.45}
 .dupline{margin-top:6px;font-size:calc(12px * var(--fs,1));color:var(--mut)}
+
+.econmark{display:flex;justify-content:space-between;align-items:center;margin:-4px 0 8px;font-size:calc(12.5px * var(--fs,1));color:var(--mut)}
+.econmark button{color:var(--acct);font-weight:700;padding:4px 0;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.rxpill svg{width:18px;height:18px;color:var(--cR)}
+.rxpill.used{opacity:.55}.rxpill.used svg{color:var(--dim)}
+.react .ring svg{width:30px;height:30px;color:var(--cR)}
+.react.used .ring svg{color:var(--dim)}
 </style>
 </head>
 <body>
@@ -5206,6 +5213,11 @@ function vitals() {
    <button class="pill" data-act="acEdit">${I.shield}${Math.max(1, ch.ac + (S.blade ? intMod() : 0) + condFx().ac)}${ch.acImported != null && ch.ac !== ch.acImported ? '<span class="mut" style="font-size:calc(11px * var(--fs,1))">✎</span>' : ''}</button>
    ${n ? `<button class="pill" data-act="conditions" style="border-color:rgba(242,184,75,.5);color:var(--warn)">${I.cond}<span>${condNames()}</span></button>` : `<button class="pill" data-act="conditions" style="color:var(--mut)" aria-label="Conditions">${I.cond}</button>`}
    <button class="pill starpill ${ch.insp ? 'on' : ''}" data-act="inspOpen" aria-label="${is14('insp') ? 'Inspiration' : 'Heroic Inspiration'}: ${ch.insp ? 'you have it' : 'none'}">${ch.insp ? '★' : '☆'}</button>
+   ${
+     C().phase === 'turn'
+       ? `<button class="pill rxpill ${C().reaction ? '' : 'used'}" data-act="toggleEcon" data-arg="reaction" aria-label="Reaction: ${C().reaction ? 'ready' : 'used'} (tap to change)">${RXI}</button>`
+       : ''
+   }
    ${S.dying ? `<span class="pill" style="border-color:rgba(242,95,92,.5);color:var(--bad)">${S.dying.dead ? 'Dead' : 'Unconscious'}</span>` : ''}
    ${S.conc ? `<button class="pill" data-act="dropConc" style="border-color:var(--line);background:var(--soft)">${I.conc}<span>${esc(S.conc)}</span><span class="mut">✕</span></button>` : ''}
   </div>${small ? `<div class="minirow">${small}</div>` : ''}</div>`;
@@ -5221,6 +5233,11 @@ function header(sub) {
   <div class="row between" style="margin-bottom:4px">${vitals()}</div>${sub || ''}`;
 }
 
+// the Reaction's mark: the purple diamond of the cost tags, inside a circle
+const RXI =
+  '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.6"/><path d="M12 5.6 18.4 12 12 18.4 5.6 12Z" fill="currentColor"/></svg>';
+// the big Reaction card already draws the circle: just the diamond inside it
+const RXD = '<svg viewBox="0 0 24 24"><path d="M12 3.5 20.5 12 12 20.5 3.5 12Z" fill="currentColor"/></svg>';
 const PAW =
   '<svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="12" cy="16" rx="5" ry="4.2"/><circle cx="6" cy="10" r="2.2"/><circle cx="18" cy="10" r="2.2"/><circle cx="9.3" cy="5.8" r="2.1"/><circle cx="14.7" cy="5.8" r="2.1"/></svg>';
 function wsHeader(sub) {
@@ -5404,7 +5421,6 @@ function turnView() {
       `<div class="row between" style="margin-top:12px"><span class="xs" style="color:var(--acct)">Round ${c.round} · Your turn</span>${edBadge()}</div>`
     ) +
     `
-  <div class="econ">${chip('action', 'Action')}${chip('bonus', 'Bonus')}${chip('reaction', 'Reaction')}</div>
   ${resStrip()}
   ${c.attacksLeft > 0 ? `<button class="card row between" style="width:100%;margin-bottom:10px;border-color:var(--line)" data-act="atkTick"><div style="text-align:left"><div style="font-weight:800">Attacks remaining: ${c.attacksLeft}</div><div class="sm mut">Tap after each attack · you can move between them</div></div><div class="atkpips">${Array.from({ length: Math.max(c.atkMax || 0, c.attacksLeft) }, (_, i) => `<i class="${i < c.attacksLeft ? '' : 'u'}"></i>`).join('')}</div></button>` : ''}
   <button class="card move" style="width:100%;text-align:left" data-act="movement">
@@ -5419,7 +5435,7 @@ function turnView() {
      // a combo that just opened: named on the tile, and the tile lights up once when it first appears
      const cb = combos(),
        tag = cb.length ? `<span class="combol" data-combo="${esc(cb.map(x => x.k).join('|'))}"><span class="combo">Combo</span></span>` : '';
-     return tile('bonus', I.bolt, 'Bonus', (c.bonus ? (nBonus ? nBonus + ' available' : 'None you can use') : 'Used: ' + esc(spentOn('bonus') || '')) + tag, !c.bonus || !nBonus);
+     return tile('bonus', I.bolt, 'Bonus', (c.bonus ? (nBonus ? nBonus + ' available' : 'Free · none you can use') : 'Used: ' + esc(spentOn('bonus') || '')) + tag, !c.bonus);
    })()}
    ${(() => {
      const fl = freeLeft(),
@@ -5456,7 +5472,7 @@ function offView() {
     ) +
     `${resStrip()}${S.dying ? `<div style="margin-top:12px">${dyingPanel()}</div>` : ''}
   <button class="react ${c.reaction ? '' : 'used'}" style="margin-top:12px;width:100%;display:block" data-act="toReactions">
-   <div class="ring">${I.shield}</div>
+   <div class="ring">${RXD}</div>
    <div class="display" style="font-size:calc(20px * var(--fs,1));font-weight:700">${c.reaction ? 'Reaction Ready' : 'Reaction Used'}</div>${rcTag}
    ${c.reaction ? '' : `<div class="sm mut" style="margin-top:4px">${spentOn('reaction') === 'Surprised' ? 'Surprised — no reactions until your first turn ends' : `Used on ${esc(spentOn('reaction') || 'a reaction')} · back at the start of your turn`}</div>`}
   </button>
@@ -5808,6 +5824,15 @@ let sheetFn = null,
   hist = [];
 const UNDO_IC =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6"/><path d="M4.5 15a8 8 0 1 0 1.9-8.3L4 10"/></svg>';
+// the manual override that used to sit on the Action / Bonus buttons: at the top of their sheets
+function econMark(k) {
+  const c = C();
+  if (c.phase !== 'turn') return '';
+  const L = { action: 'Action', bonus: 'Bonus Action' }[k];
+  return c[k]
+    ? `<div class="econmark"><span>${L} free</span><button data-act="toggleEcon" data-arg="${k}">Mark as used</button></div>`
+    : `<div class="econmark"><span></span><button data-act="toggleEcon" data-arg="${k}">Give it back</button></div>`;
+}
 function miniUndo(...kinds) {
   const t = hist[hist.length - 1];
   return t && kinds.includes(t.what)
@@ -6091,7 +6116,7 @@ function actionsSheet() {
   const fs = feats(),
     freeSp = spells().filter(s => s.t === 'F');
   const g = is14('grapple');
-  return `${invisBanner()}${!c.action ? `<div class="card row" style="border-color:var(--line);margin-bottom:6px;align-items:flex-start"><div style="flex:1"><b>Action used${spentOn('action') ? ' on ' + esc(spentOn('action')) : ''}.</b> <span class="sm mut">${fs.some(f => f.effect === 'surge') ? 'Action Surge can give you another.' : 'You can still move, use a Bonus Action, or interact with one object.'}</span></div>${miniUndo('action', 'attack')}</div>` : ''}
+  return `${invisBanner()}${econMark('action')}${!c.action ? `<div class="card row" style="border-color:var(--line);margin-bottom:6px;align-items:flex-start"><div style="flex:1"><b>Action used${spentOn('action') ? ' on ' + esc(spentOn('action')) : ''}.</b> <span class="sm mut">${fs.some(f => f.effect === 'surge') ? 'Action Surge can give you another.' : 'You can still move, use a Bonus Action, or interact with one object.'}</span></div>${miniUndo('action', 'attack')}</div>` : ''}
   ${c.flags.surgeActive ? `<div class="banner" style="margin-bottom:6px">Action Surge: ${is14('fighter') ? 'any action, spells included.' : 'any action except Magic (no spells).'}</div>` : ''}
   <div class="xs sec">Fight</div>
   <div class="item ${canAttack() || offAvail() ? '' : 'dis'}" style="${c.attacksLeft > 0 || offAvail() ? 'border-color:var(--line)' : ''}"><div class="t">Attack${n > 1 ? ` ×${n}` : ''}</div>
@@ -6150,7 +6175,7 @@ function bonusSheet() {
     comboGrp = cb.length ? `<div class="xs sec combosec">Combo · just opened</div>${hasOff ? offhandBlock(true, true) : ''}${cf.map(o => item(o)).join('')}` : '';
   fb = fb.filter(f => !cf.some(x => x.n === f.n));
   bs = bs.filter(f => !cf.some(x => x.n === f.n));
-  return `${invisBanner()}${comboGrp}${!c.bonus ? `<div class="card row" style="border-color:var(--line);align-items:flex-start"><div style="flex:1"><b>Bonus Action used${spentOn('bonus') ? ' on ' + esc(spentOn('bonus')) : ''}.</b> <span class="sm mut">You get one per turn.</span></div>${miniUndo('bonus')}</div>` : ''}
+  return `${invisBanner()}${econMark('bonus')}${comboGrp}${!c.bonus ? `<div class="card row" style="border-color:var(--line);align-items:flex-start"><div style="flex:1"><b>Bonus Action used${spentOn('bonus') ? ' on ' + esc(spentOn('bonus')) : ''}.</b> <span class="sm mut">You get one per turn.</span></div>${miniUndo('bonus')}</div>` : ''}
   ${is14('spellLimit') && bs.length && c.bonus && c.cast.some(x => x.t !== 'B' && !(x.t === 'A' && x.lvl === 0)) ? '<div class="banner" style="margin-top:8px">You already cast a non-cantrip spell, so the Bonus Action spell rule rules out Bonus Action spells.</div>' : ''}
   ${!all ? '<div class="empty" style="margin-top:10px">No bonus actions for this character right now.</div>' : ''}
   ${S.ws ? `<div class="xs sec">Wild Shape</div>${item({ _id: 'xrevert', n: 'Change back', t: 'B', d: 'Return to your normal form.' })}${is14('ws') && isMoon() ? item({ _id: 'xmoonheal', n: 'Combat Wild Shape: heal', t: 'B', d: 'Spend a spell slot: regain 1d8 HP per slot level.' }) : ''}` : ''}
