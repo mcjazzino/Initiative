@@ -5215,7 +5215,7 @@ function vitals() {
    <button class="pill starpill ${ch.insp ? 'on' : ''}" data-act="inspOpen" aria-label="${is14('insp') ? 'Inspiration' : 'Heroic Inspiration'}: ${ch.insp ? 'you have it' : 'none'}">${ch.insp ? '★' : '☆'}</button>
    ${
      C().phase === 'turn'
-       ? `<button class="pill rxpill ${C().reaction ? '' : 'used'}" data-act="toggleEcon" data-arg="reaction" aria-label="Reaction: ${C().reaction ? 'ready' : 'used'} (tap to change)">${RXI}</button>`
+       ? `<button class="pill rxpill ${C().reaction ? '' : 'used'}" data-act="reactOpen" aria-label="Reactions: ${C().reaction ? 'ready' : 'used'}">${RXI}</button>`
        : ''
    }
    ${S.dying ? `<span class="pill" style="border-color:rgba(242,95,92,.5);color:var(--bad)">${S.dying.dead ? 'Dead' : 'Unconscious'}</span>` : ''}
@@ -5825,10 +5825,20 @@ let sheetFn = null,
 const UNDO_IC =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6"/><path d="M4.5 15a8 8 0 1 0 1.9-8.3L4 10"/></svg>';
 // the manual override that used to sit on the Action / Bonus buttons: at the top of their sheets
+// the Reaction pill opens this: every reaction you have, ready to use (the same list as the waiting screen)
+function reactSheet() {
+  const c = C(),
+    rx = allReactions(),
+    rc = reactCombos(),
+    used = !c.reaction;
+  return `${econMark('reaction')}${used ? `<div class="card" style="border-color:var(--line);margin-bottom:6px"><b>Reaction used${spentOn('reaction') ? ' on ' + esc(spentOn('reaction')) : ''}.</b> <span class="sm mut">It comes back at the start of your next turn.</span></div>` : ''}
+  ${rc.length ? `<div class="xs sec combosec">Combo · you just took a hit</div>${rc.map(x => item(x.o)).join('')}` : ''}
+  ${rc.length ? '<div class="xs sec">Other reactions</div>' : ''}${rx.filter(r => !rc.some(x => x.o.n === r.n)).map(r => item(r)).join('')}`;
+}
 function econMark(k) {
   const c = C();
   if (c.phase !== 'turn') return '';
-  const L = { action: 'Action', bonus: 'Bonus Action' }[k];
+  const L = { action: 'Action', bonus: 'Bonus Action', reaction: 'Reaction' }[k];
   return c[k]
     ? `<div class="econmark"><span>${L} free</span><button data-act="toggleEcon" data-arg="${k}">Mark as used</button></div>`
     : `<div class="econmark"><span></span><button data-act="toggleEcon" data-arg="${k}">Give it back</button></div>`;
@@ -9791,6 +9801,9 @@ const ACT = {
   },
   bonus() {
     openSheet('Bonus Actions', bonusSheet);
+  },
+  reactOpen() {
+    openSheet('Reactions', reactSheet);
   },
   spells(f) {
     spellFilter = f || (C().phase === 'turn' ? 'now' : 'all');
