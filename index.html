@@ -21,8 +21,8 @@
   --s-item:8px;--s-card:10px;--s-block:12px;--s-sec:18px;
   --acc:#4A62E8;--ink:#fff;--acct:#657AEB;--soft:rgba(74,98,232,.16);--line:rgba(74,98,232,.45);/* spellbook dark (default) */
   --page:#050507;--bg:#0F0E14;--card:#18161F;--card2:#201D29;--sheet:#141219;--pop:#221E2B;--edge:#29262F;--edge2:#2F2B39;--edge3:#3A3545;--fill:#25222D;--txt:#EFEAF4;--mut:#A39CB0;--dim:#5E586A;--body2:#D9D3E2;--cA:#4FCB82;--cB:#F29B45;--cR:#B49CFF;--trim:#D9DDE6;--ok:#3fcf8e;--warn:#f2b84b;--bad:#f2545b;--crit:#4fd1a5;--rx:#8fb6ff;--wash:rgba(255,255,255,.08);--wash2:rgba(255,255,255,.12);--wash3:rgba(255,255,255,.25);--scrim:rgba(0,0,0,.6);--shade:rgba(0,0,0,.6);--glow:1;--r:18px}
-/* vellum & gold (light) */
-:root[data-theme="light"]{--page:#E6DCC5;--bg:#F3ECDC;--card:#FBF7EC;--card2:#F6EFDD;--sheet:#F8F2E4;--pop:#FFFCF3;--edge:#E0D2AF;--edge2:#D9C9A3;--edge3:#C5B286;--fill:#EDE3CB;--txt:#2A3328;--mut:#5C6356;--dim:#8C8E80;--body2:#3A4237;--cA:#1E8A4C;--cB:#B9600F;--cR:#7048C2;--trim:#C79B3B;--ok:#1F8A5B;--warn:#A8650F;--bad:#C2353D;--crit:#1C8A6A;--rx:#3B63B5;--wash:rgba(70,50,15,.06);--wash2:rgba(70,50,15,.13);--wash3:rgba(70,50,15,.28);--scrim:rgba(45,35,15,.35);--shade:rgba(90,65,20,.22);--glow:0}
+/* vellum & leather (light): leather-brown trim, like the cover of an old book */
+:root[data-theme="light"]{--page:#E6DCC5;--bg:#F3ECDC;--card:#FBF7EC;--card2:#F6EFDD;--sheet:#F8F2E4;--pop:#FFFCF3;--edge:#DDD0BB;--edge2:#D2C2A8;--edge3:#B39C7E;--fill:#EDE3CB;--txt:#2A3328;--mut:#5C6356;--dim:#8C8E80;--body2:#3A4237;--cA:#1E8A4C;--cB:#B9600F;--cR:#7048C2;--trim:#8B5E3C;--ok:#1F8A5B;--warn:#A8650F;--bad:#C2353D;--crit:#1C8A6A;--rx:#3B63B5;--wash:rgba(70,50,15,.06);--wash2:rgba(70,50,15,.13);--wash3:rgba(70,50,15,.28);--scrim:rgba(45,35,15,.35);--shade:rgba(90,65,20,.22);--glow:0}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--page);color:var(--txt);font-family:var(--fb,Manrope),system-ui,sans-serif}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
@@ -403,7 +403,7 @@ body.hasroll #rollbg{opacity:1;pointer-events:auto}
 /* one type system: the serif names things, the sans tells you their state */
 .cname{font-family:var(--fh,Cinzel,serif);font-weight:700;font-size:calc(20px * var(--fs,1));letter-spacing:.03em;font-variant:small-caps;line-height:1.1}
 .ctitle{font-family:var(--fh,Cinzel,serif);font-weight:600;font-size:calc(16px * var(--fs,1));letter-spacing:.02em;line-height:1.15;color:var(--txt)}
-/* the portrait: a round seal with one thin ring (silver in dark, gold in light) */
+/* the portrait: a round seal with one thin ring (silver in dark, leather in light) */
 
 /* Action · Bonus · Reaction */
 
@@ -3203,7 +3203,7 @@ function colSheet() {
   <div class="seg" style="grid-template-columns:1fr 1fr 1fr">${[
     ['auto', 'Automatic', 'Like your phone'],
     ['dark', 'Dark', 'Night at the table'],
-    ['light', 'Light', 'Vellum & gold']
+    ['light', 'Light', 'Vellum & leather']
   ]
     .map(([k, n, d]) => `<button class="${lk === k ? 'on' : ''}" data-act="lookSet" data-arg="${k}">${n}<small>${d}</small></button>`)
     .join('')}</div>
