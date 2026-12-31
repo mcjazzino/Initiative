@@ -4624,10 +4624,7 @@ function condAtkNote() {
     out.push(`<span style="color:var(--warn)">Roll with disadvantage: ${esc(d.join(', '))}</span>`);
   else if (a.length)
     out.push(`<span style="color:var(--ok,#4fd1a5)">Roll with advantage: ${esc(a.join(', '))}</span>`);
-  if (f.d4)
-    out.push(
-      `<span class="mut">${f.d4 > 0 ? 'Add' : 'Subtract'} 1d4 (${f.d4 > 0 ? 'Blessed' : 'Baned'})</span>`
-    );
+  // Bless / Bane: the d4 is rolled with the attack and shown in its breakdown
   return out.map(x => '<br>' + x).join('');
 }
 // what everyone should know right now: shown on your turn and between turns
@@ -19513,11 +19510,20 @@ function spellCard(s, lv, o) {
   rollShow(true);
   return true;
 }
+// Bless / Bane: their d4 is rolled with every attack roll and counted in the total
+function d4Mod() {
+  const f = typeof condFx === 'function' ? condFx() : {};
+  if (!f.d4) return null;
+  const v = d(4);
+  return { v: f.d4 > 0 ? v : -v, why: f.d4 > 0 ? 'Bless' : 'Bane' };
+}
+const d4Txt = t => (t && t.b4 ? ` ${t.b4.v > 0 ? '+' : '−'}${Math.abs(t.b4.v)} ${t.b4.why}` : '');
 function d20() {
   const a = d(20),
     b = RC.mode === 'normal' ? null : d(20),
-    nat = b == null ? a : RC.mode === 'adv' ? Math.max(a, b) : Math.min(a, b);
-  return { dice: b == null ? [a] : [a, b], nat, total: nat + RC.hit };
+    nat = b == null ? a : RC.mode === 'adv' ? Math.max(a, b) : Math.min(a, b),
+    b4 = d4Mod();
+  return { dice: b == null ? [a] : [a, b], nat, b4, total: nat + RC.hit + (b4 ? b4.v : 0) };
 }
 function spHit() {
   if (RC.rows)
@@ -19578,7 +19584,7 @@ function spellShow(enter) {
   let box1 = '';
   if (R.k === 'atk' && !R.rows)
     box1 = R.toHit
-      ? `<b class="${R.toHit.nat === 20 ? 'crit' : R.toHit.nat === 1 ? 'fumble' : ''}">${R.toHit.total}</b><span>${R.toHit.nat === 20 ? 'Natural 20!' : R.toHit.nat === 1 ? 'Natural 1' : 'to hit'}</span><small>d20 ${R.toHit.dice.join(' & ')} ${sg(R.hit)}</small>`
+      ? `<b class="${R.toHit.nat === 20 ? 'crit' : R.toHit.nat === 1 ? 'fumble' : ''}">${R.toHit.total}</b><span>${R.toHit.nat === 20 ? 'Natural 20!' : R.toHit.nat === 1 ? 'Natural 1' : 'to hit'}</span><small>d20 ${R.toHit.dice.join(' & ')} ${sg(R.hit)}${d4Txt(R.toHit)}</small>`
       : `<b>${sg(R.hit)}</b><span>to hit</span><small>spell attack</small>`;
   else if (R.k === 'atk') box1 = `<b>${sg(R.hit)}</b><span>to hit</span><small>each ${each}</small>`;
   else if (R.k === 'save' && R.dc != null)
@@ -19908,7 +19914,7 @@ function rollShow(enter) {
   const R = RC,
     sg = n => (n < 0 ? '−' + -n : '+' + n);
   const hitBox = R.toHit
-    ? `<b class="${R.toHit.nat >= critMin() ? 'crit' : R.toHit.nat === 1 ? 'fumble' : ''}">${R.toHit.total}</b><span>${R.toHit.nat === 20 ? 'Natural 20!' : R.toHit.nat >= critMin() ? `Natural ${R.toHit.nat}: critical!` : R.toHit.nat === 1 ? 'Natural 1' : 'to hit'}</span><small>d20 ${R.toHit.dice.length > 1 ? R.toHit.dice.map((v, i) => (v === R.toHit.nat && i === R.toHit.dice.indexOf(R.toHit.nat) ? `<u>${v}</u>` : v)).join(' & ') : R.toHit.dice[0]} ${sg(R.hit)}</small>`
+    ? `<b class="${R.toHit.nat >= critMin() ? 'crit' : R.toHit.nat === 1 ? 'fumble' : ''}">${R.toHit.total}</b><span>${R.toHit.nat === 20 ? 'Natural 20!' : R.toHit.nat >= critMin() ? `Natural ${R.toHit.nat}: critical!` : R.toHit.nat === 1 ? 'Natural 1' : 'to hit'}</span><small>d20 ${R.toHit.dice.length > 1 ? R.toHit.dice.map((v, i) => (v === R.toHit.nat && i === R.toHit.dice.indexOf(R.toHit.nat) ? `<u>${v}</u>` : v)).join(' & ') : R.toHit.dice[0]} ${sg(R.hit)}${d4Txt(R.toHit)}</small>`
     : `<b>${sg(R.hit)}</b><span>to hit</span>`;
   const exTotal = Object.values(R.extras).reduce((t, e) => t + e.total, 0);
   const dmgBox = R.dmg
@@ -20006,7 +20012,8 @@ function rollHit() {
   const a = d(20),
     b = RC.mode === 'normal' ? null : d(20),
     nat = b == null ? a : RC.mode === 'adv' ? Math.max(a, b) : Math.min(a, b);
-  RC.toHit = { dice: b == null ? [a] : [a, b], nat, total: nat + RC.hit };
+  const b4 = d4Mod();
+  RC.toHit = { dice: b == null ? [a] : [a, b], nat, b4, total: nat + RC.hit + (b4 ? b4.v : 0) };
   if (nat >= critMin()) RC.crit = true;
   rollShow();
 }
