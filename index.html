@@ -4106,7 +4106,10 @@ function rs(s, i) {
     if (pre && !s.v14.d.startsWith('Always prepared')) x.d = pre + s.v14.d;
   }
   // a library spell copied from a demo character once named that character's ability (Healing Word "+ CHA"): it's yours
-  if (CH().source !== 'demo' && !s.custom) x.d = String(x.d || '').replace(/\s?\+\s?(INT|WIS|CHA)\b(?=[ .,)]|$)/g, ' + your spellcasting modifier');
+  if (CH().source !== 'demo' && !s.custom) {
+    const mine = (CH().sc || {}).ab;
+    x.d = String(x.d || '').replace(/\s?\+\s?(INT|WIS|CHA)\b(?=[ .,)]|$)/g, (a, A) => (A === mine ? a : ' + your spellcasting modifier'));
+  }
   x.d = withNums(spTxt(x), s.dc != null ? { dc: s.dc, atk: s.atk } : null);
   if (s.smite) {
     x.t = is14('smite') ? 'F' : 'B';
@@ -4902,6 +4905,44 @@ function saveHints() {
   if (hasP('Diamond Soul')) L.push('Failed? Diamond Soul: spend 1 ki to reroll');
   if (hasP('Luck') || hasP('Lucky')) L.push('Rolled a 1? Halfling Luck: reroll it');
   return L.map(pLine).join('');
+}
+// reactions that soften a hit: they belong before you enter the damage, so the HP sheet offers them
+// halve: Uncanny Dodge, Absorb Elements (resistance) · miss: Shield (+5 AC) · reduce: Deflect Attacks, Stone's Endurance…
+function reactShrink(o) {
+  if (!o || o.t !== 'R') return null;
+  const n = spBase(o.n || ''),
+    d = plain(String(o.d || ''));
+  if (/^Shield$/i.test(n)) return 'miss';
+  if (/^Absorb Elements$/i.test(n)) return 'halve';
+  const i = d.indexOf(':');
+  if (i < 0) return null;
+  const trig = d.slice(0, i),
+    eff = d.slice(i + 1);
+  if (!/\bhit\b|hits you|damages you|take damage|would hit you/i.test(trig)) return null;
+  if (/halve|resistance/i.test(eff)) return 'halve';
+  if (/reduce/i.test(eff)) return 'reduce';
+  if (/to your AC/i.test(eff)) return 'miss';
+  return null;
+}
+// "reduce the damage by 1d10+8": the dice and the flat part, so the app can roll it
+function reduceDice(o) {
+  const m = plain(String(o.d || '')).match(/reduce (?:the damage|it) by (\d+)d(\d+)\s*\+\s*(\d+)/i);
+  return m ? { n: +m[1], s: +m[2], b: +m[3] } : null;
+}
+function softenBlock() {
+  if (!C().reaction) return '';
+  const L = allReactions().filter(o => reactShrink(o) && usableNow(o));
+  if (!L.length) return '';
+  const what = o =>
+      ({
+        halve: 'halves it',
+        miss: `${/^Shield$/i.test(spBase(o.n)) ? '+5' : 'more'} AC: if that turns the hit into a miss, you take nothing`,
+        reduce: reduceDice(o) ? `reduces it by ${reduceDice(o).n}d${reduceDice(o).s}+${reduceDice(o).b}` : 'reduces it: enter what is left'
+      })[reactShrink(o)],
+    btn = o => ({ halve: 'Halve it', miss: 'It misses', reduce: reduceDice(o) ? 'Roll it' : 'Use it' })[reactShrink(o)];
+  return `<div class="card" style="margin-top:12px"><div class="xs mut" style="margin-bottom:6px">Your Reaction can soften this hit · enter the full damage first</div>${L.map(
+    o => `<div class="row between" style="gap:10px;margin-top:6px;align-items:center"><div class="sm" style="line-height:1.4"><b>${esc(spBase(o.n))}</b>: ${what(o)}</div><button class="btn sm" style="flex:none" data-act="soften" data-arg="${o._id}">${btn(o)}</button></div>`
+  ).join('')}</div>`;
 }
 function damageHints() {
   const L = [];
@@ -7000,8 +7041,9 @@ function hpSheet() {
       : '');
   })()}
   <div class="stepper" style="grid-template-columns:1fr 1fr 1fr"><button data-act="hpDo" data-arg="dmg" style="color:var(--bad)">Damage${S.rage || (CH().resist || []).length ? ' (full)' : ''}</button><button data-act="hpDo" data-arg="heal" style="color:var(--ok)">Heal</button><button data-act="hpDo" data-arg="temp">Temp HP</button></div>
+  ${softenBlock()}
   ${damageHints()}
-  ${S.conc ? `<p class="sm mut">Taking damage while concentrating on <b style="color:var(--txt)">${esc(S.conc)}</b> calls for a CON save — the app shows the DC.</p>` : ''}
+  ${S.conc ? `<p class="sm mut">Taking damage while concentrating on <b style="color:var(--txt)">${esc(S.conc)}</b> calls for a CON save: the app asks for it.</p>` : ''}
   ${healList()}`;
 }
 // every way this character can heal, in one place: the same items as in Actions, Bonus, Spells and Inventory
@@ -10740,6 +10782,52 @@ const ACT = {
     render();
     toast(p.down ? `Shield down: AC ${ch.ac}` : `Shield up: AC ${ch.ac}`);
   },
+  soften(id) {
+    const o = allReactions().find(x => x._id === id),
+      k = reactShrink(o),
+      el = $('#hpAmt'),
+      v = el ? +el.value || 0 : 0;
+    if (!o || !k) return;
+    const rd = k === 'reduce' && reduceDice(o);
+    if ((k !== 'reduce' || rd) && !v) {
+      toast('Enter the damage first');
+      return;
+    }
+    // spend the Reaction (and the slot or use) the normal way: spells at their lowest slot
+    if (o.lvl !== undefined && o.lvl > 0) {
+      const ch2 = slotChoices(o);
+      if (!ch2.length) {
+        toast('No spell slot left for ' + esc(o.n));
+        return;
+      }
+      castSpell(o, ch2[0].k);
+    } else ACT.use(id);
+    if (C().reaction) return; // it didn't go through (the reason was shown)
+    const e2 = $('#hpAmt');
+    if (e2 && v) e2.value = v;
+    if (k === 'halve') ACT.hpDo('half');
+    else if (k === 'miss') {
+      closeSheet();
+      toast(`<b>${esc(spBase(o.n))}</b>: the hit misses · no damage`);
+      render();
+    } else if (rd) {
+      let r = rd.b;
+      for (let j = 0; j < rd.n; j++) r += d(rd.s);
+      const left = Math.max(0, v - r),
+        e3 = $('#hpAmt');
+      if (left && e3) {
+        e3.value = left;
+        ACT.hpDo('dmg');
+      } else {
+        closeSheet();
+        render();
+      }
+      toast(`<b>${esc(spBase(o.n))}</b>: rolled ${r}, so ${v} damage becomes <b>${left}</b>${left ? '' : '. Nothing gets through'}`);
+    } else {
+      if (el) el.focus();
+      toast(`<b>${esc(spBase(o.n))}</b> used: enter what's left of the damage`);
+    }
+  },
   pickAt(arg) {
     const [id, k] = arg.split('|');
     PICK = k;
@@ -13915,6 +14003,7 @@ function hbBuild(B) {
       const had = spells.find(x => x.n.toLowerCase() === s0.n.toLowerCase());
       if (had) {
         // picked by hand too: it's still always prepared, so it doesn't count against the spells you prepare
+        if (!had.d && SP_TXT[had.n.toLowerCase()]) had.d = E === '2014' ? SP_TXT[had.n.toLowerCase()][0] : SP_TXT[had.n.toLowerCase()][1] || SP_TXT[had.n.toLowerCase()][0];
         if (!had.auto) (had.auto = c.sub.trim() + ' spells'), (had.d = `Always prepared · ${c.sub.trim()} (${c.n} level ${s0.at}).` + (had.d ? ' ' + had.d : ''));
         return;
       }
@@ -13923,6 +14012,10 @@ function hbBuild(B) {
         k = k0 && (E === '2014' || k0.length < 4 ? k0 : [k0[3], k0[4], k0.length > 5 ? k0[5] : k0[2]]),
         meta = SUB_SP_META[s0.n.toLowerCase()] || 'A';
       const s = l ? JSON.parse(JSON.stringify(l)) : { n: s0.n, lvl: s0.lvl, t: k ? k[0] : meta[0], conc: k ? !!k[1] : meta.includes('c'), d: SUB_SP_DESC[s0.n.toLowerCase()] || '' };
+      if (!s.d) {
+        const t = SP_TXT[s0.n.toLowerCase()];
+        if (t) s.d = E === '2014' ? t[0] : t[1] || t[0];
+      }
       s.cls = c.n;
       s.auto = c.sub.trim() + ' spells';
       s.d = `Always prepared · ${c.sub.trim()} (${c.n} level ${s0.at}).` + (s.d ? ' ' + s.d : '');
@@ -13932,14 +14025,24 @@ function hbBuild(B) {
   // the shared spell list was written for one class: "+ CHA" becomes the casting ability of whoever has it
   spells.forEach(x => {
     const ab = x.spc || (x.cls && HC[x.cls] && HC[x.cls].ab) || D.scAb;
+    // a library spell without its own wording uses the shared summary: write it in, so the touches below reach it
+    if (!x.custom && !x.d) {
+      const t = SP_TXT[String(x.n).toLowerCase()];
+      if (t) x.d = E === '2014' ? t[0] : t[1] || t[0];
+    }
     if (x.custom || !x.d) {
       if (x.cls && ab && ab !== D.scAb && x.atk == null) (x.atk = p + m[ab]), (x.dc = 8 + p + m[ab]);
       return;
     }
-    if (ab) x.d = x.d.replace(/\+ ?(CHA|WIS|INT)\b/g, a => a.replace(/CHA|WIS|INT/, ab));
+    // the same touches go into the 5e wording a spell carries alongside (v14), so neither edition loses them
+    const both = fn => {
+      x.d = fn(x.d);
+      if (x.v14 && x.v14.d) x.v14.d = fn(x.v14.d);
+    };
+    if (ab) both(t => t.replace(/\+ ?(CHA|WIS|INT)\b/g, a => a.replace(/CHA|WIS|INT/, ab)));
     // Life Domain: the healing bonus right where you cast
-    if (kept.some(f => f.id === 'sub.life1') && (x.lvl || 0) >= 1 && /regains?\b[^.]*\bhit points|regains?\b[^.]*\bHP|\bheal/i.test(x.d) && !/Disciple of Life/.test(x.d))
-      x.d += ` Disciple of Life: +${2 + x.lvl} HP (2 + slot level).${kept.some(f => f.id === 'sub.life17') ? ' Supreme Healing: dice count as their maximum.' : ''}`;
+    if (kept.some(f => f.id === 'sub.life1') && (x.lvl || 0) >= 1 && /regains?\b[^.]*\bhit points|regains?\b[^.]*\bHP|\bheal/i.test(x.d))
+      both(t => (/Disciple of Life/.test(t) ? t : t + ` Disciple of Life: +${2 + x.lvl} HP (2 + slot level).${kept.some(f => f.id === 'sub.life17') ? ' Supreme Healing: dice count as their maximum.' : ''}`));
     // a multiclass caster: a spell from a class with a different casting ability gets that class's numbers
     if (!x.spc && ab && ab !== D.scAb && x.atk == null) (x.atk = p + m[ab]), (x.dc = 8 + p + m[ab]);
   });
@@ -13948,6 +14051,7 @@ function hbBuild(B) {
       .filter(x => x.lvl === 0 && /\dd\d/.test(x.d || ''))
       .forEach(x => {
         x.d += ` Potent Spellcasting: +${m.WIS} damage.`;
+        if (x.v14 && x.v14.d) x.v14.d += ` Potent Spellcasting: +${m.WIS} damage.`;
       });
   if (kept.some(f => f.id === 'wl.agon'))
     spells
@@ -16811,7 +16915,7 @@ function hbWpSet(i, k, v) {
 /* ---------- builder: apply ---------- */
 // characters made in the builder follow the app: rebuild from their saved choices when the app has changed,
 // keeping HP, used slots and uses, prepared spells and your own additions (same as saving in the builder)
-const BUILD_V = 3;
+const BUILD_V = 4;
 function buildRefresh() {
   const ch = S && S.char;
   if (!ch || ch.source !== 'hand' || !ch.build || ch.buildV === BUILD_V) return;
@@ -19669,6 +19773,10 @@ function spellCard(s, lv, o) {
   const dmgK = !['heal', 'temp', 'pool'].includes(sp.k);
   if (dmgK && wizLvl() >= 10 && isEvo() && /Evocation/i.test(spSchool(s)) && sp.parts.length)
     addEx(`Empowered Evocation: +${intMod()} (one damage roll)`, String(intMod()), { auto: true });
+  // Life Domain: Disciple of Life adds 2 + the slot level; Supreme Healing makes the dice their maximum
+  const lifeHeal = sp.k === 'heal' && (s.lvl || 0) >= 1;
+  if (lifeHeal && hasP('Disciple of Life')) addEx(`Disciple of Life: +${2 + sp.lv}`, String(2 + sp.lv), { auto: true });
+  if (lifeHeal && hasP('Supreme Healing')) notes.push({ html: '<span class="mut">Supreme Healing: every healing die counts as its maximum</span>' });
   if (sp.parts.some(p => adeptOn(p.type))) notes.push({ html: '<span class="mut">Elemental Adept: 1s on the damage dice count as 2s</span>' });
   sp.notes.forEach(n => notes.push({ html: `<span class="mut">${esc(n)}</span>` }));
   (s.notes || []).filter(n => !/^Elemental Adept|^Empowered Evocation/.test(n)).forEach(n => notes.push({ html: `<span class="mut">${esc(n)}</span>` }));
@@ -19688,7 +19796,7 @@ function spellCard(s, lv, o) {
     n: sp.n,
     each: sp.each || 'Ray',
     per,
-    burst: sp.burst ? { burst: sp.burst, max: Math.max(0, castMod(s) || 0) } : null,
+    burst: sp.burst ? { burst: sp.burst, max: Math.max(0, castMod(s) || 0) } : sp.k === 'heal' && (s.lvl || 0) >= 1 && hasP('Supreme Healing') ? { maxDice: 1 } : null,
     rows: sp.n > 1 ? Array.from({ length: sp.n }, () => ({ toHit: null, dmg: null, miss: false })) : null,
     notes,
     mode: sp.k === 'atk' ? spMode : 'normal',
@@ -19956,6 +20064,7 @@ function rollExpr(expr, crit, o) {
         }
       }
       if (o.min2) L = L.map(v => (v === 1 ? 2 : v));
+      if (o.maxDice) L = L.map(() => f);
       const s = L.reduce((a, b) => a + b, 0);
       out.total += sg * s;
       out.bits.push(`${sg < 0 ? '−' : out.bits.length ? '+' : ''}${n}d${m[2]}${L.length > n ? ` +${L.length - n}` : ''} (${L.join(', ')})`);
