@@ -4102,6 +4102,8 @@ function rs(s, i) {
     const pre = s.v14.d && (String(s.d || '').match(/^Always prepared[^.]*\.\s*/) || [])[0];
     if (pre && !s.v14.d.startsWith('Always prepared')) x.d = pre + s.v14.d;
   }
+  // a library spell copied from a demo character once named that character's ability (Healing Word "+ CHA"): it's yours
+  if (CH().source !== 'demo' && !s.custom) x.d = String(x.d || '').replace(/\s?\+\s?(INT|WIS|CHA)\b(?=[ .,)]|$)/g, ' + your spellcasting modifier');
   x.d = withNums(spTxt(x), s.dc != null ? { dc: s.dc, atk: s.atk } : null);
   if (s.smite) {
     x.t = is14('smite') ? 'F' : 'B';
@@ -4280,6 +4282,37 @@ function spellReason(s) {
     return 'Quickened Spell: no more level 1+ spells this turn';
   return null;
 }
+/* ---------- spell slots ↔ features: pick the slot level ---------- */
+// regainSlot: a spent slot back (Harness Divine Power, Pearl of Power, Wild Resurgence)
+// slotToRes: spend a slot for a use of something else (Font of Inspiration, Wild Resurgence)
+let openPick = null,
+  PICK = null;
+const slotCapOf = o => o.slotCap || Math.ceil((CH().prof || 2) / 2);
+function slotPickOpts(o) {
+  const sl = CH().slots || {},
+    lab = k => (k === 'P' ? `Pact slot (level ${sl.P.lvl || ''})`.replace(' ()', '') : `Level ${k}`);
+  if (o.effect === 'regainSlot')
+    return Object.keys(sl)
+      .filter(k => k !== 'P' && +k <= slotCapOf(o) && sl[k].used > 0)
+      .sort((a, b) => a - b)
+      .map(k => ({ k, label: lab(k) }));
+  if (o.effect === 'slotToRes')
+    return Object.keys(sl)
+      .filter(k => sl[k].used < sl[k].max)
+      .sort((a, b) => (a === 'P' ? 99 : +a) - (b === 'P' ? 99 : +b))
+      .map(k => ({ k, label: lab(k) }));
+  return [];
+}
+function slotPickReason(o) {
+  if (o.effect === 'slotToRes') {
+    const r = CH().res[o.gainRes];
+    if (r && o.needEmpty && r.cur > 0) return `Only when you have no ${resName(o.gainRes)} uses left`;
+    if (r && r.cur >= r.max) return `${resName(o.gainRes)} is already full`;
+    if (!slotPickOpts(o).length) return 'No spell slots left to spend';
+  }
+  if (o.effect === 'regainSlot' && !slotPickOpts(o).length) return `No spent spell slots of level ${slotCapOf(o)} or lower`;
+  return null;
+}
 function featReason(o) {
   const c = C(),
     mk = monkReason(o);
@@ -4295,6 +4328,8 @@ function featReason(o) {
   if (o.effect === 'quicken' && !is14('quicken') && c.cast.some(x => x.lvl > 0))
     return 'You already cast a level 1+ spell this turn';
   if (o.effect === 'surge' && c.action) return 'Use your Action first — this gives you a second one';
+  const sp = slotPickReason(o);
+  if (sp) return sp;
   const cn = c.phase === 'turn' && !mk && comboNeed(o);
   if (cn && !comboOpen(cn)) return cn === 'dash' ? 'Take the Dash action first' : 'Take the Attack action first';
   return null;
@@ -5564,7 +5599,11 @@ function item(o, opts = {}) {
     note ? `<span class="tag">${esc(note)}</span>` : ''
   ].join(' ');
   const up =
-    isSpell && o.lvl > 0 && openCast === o._id
+    !isSpell && openPick === o._id
+      ? `<div class="upcast"><span class="sm mut" style="align-self:center">${o.effect === 'regainSlot' ? 'Regain:' : 'Spend:'}</span>${slotPickOpts(o)
+          .map(s => `<button data-act="pickAt" data-arg="${o._id}|${s.k}">${s.label}</button>`)
+          .join('')}</div>`
+      : isSpell && o.lvl > 0 && openCast === o._id
       ? `<div class="upcast"><span class="sm mut" style="align-self:center">Cast at:</span>${slotChoices(o)
           .map(s => `<button data-act="castAt" data-arg="${o._id}|${s.k}">${s.label}</button>`)
           .join('')}</div>`
@@ -5763,6 +5802,7 @@ const UNDOABLE = new Set([
   'wsMode',
   'attack',
   'castAt',
+  'pickAt',
   'rdConfirm',
   'fireHeld',
   'dropHeld',
@@ -5808,6 +5848,7 @@ function closeSheet() {
   document.body.classList.remove('sheet-open');
   sheetFn = null;
   openCast = null;
+  openPick = null;
   $('#sheet').classList.remove('on');
   $('#scrim').classList.remove('on');
   if (wasBuilder) theme(); // back to your character's colour
@@ -8797,7 +8838,7 @@ function importChannelDivinity(X) {
   {
     const cd = fts.find(x => /^Channel Divinity$/i.test(x.n) && x.res);
     fts.forEach(f => {
-      if (/^Harness Divine Power$/i.test(f.n)) f.effect = 'regainSlot';
+      if (/(^|:\s*)Harness Divine Power$/i.test(f.n)) f.effect = 'regainSlot';
       if (/Sacred Weapon/i.test(f.n) && !f.res && cd) f.res = cd.res;
     });
     const tu = fts.find(x => /Turn Undead$/i.test(x.n)),
@@ -9180,14 +9221,25 @@ function doEffect(o) {
   }
   if (o.effect === 'regainSlot') {
     const ch = CH(),
-      cap = o.slotCap || Math.ceil((ch.prof || 2) / 2);
-    const k = Object.keys(ch.slots)
-      .filter(k => k !== 'P' && +k <= cap && ch.slots[k].used > 0)
-      .sort((a, b) => b - a)[0];
-    if (k) {
+      k = PICK != null ? PICK : (slotPickOpts(o).slice(-1)[0] || {}).k;
+    PICK = null;
+    openPick = null;
+    if (k && ch.slots[k] && ch.slots[k].used > 0) {
       ch.slots[k].used--;
-      toast(`Regained a level ${k} spell slot`);
-    } else toast(`No used slots of level ${cap} or lower to regain`);
+      toast(`<b>${esc(o.n)}</b>: regained a level ${k} spell slot (${ch.slots[k].max - ch.slots[k].used}/${ch.slots[k].max})`);
+    } else toast(`No spent slots of level ${slotCapOf(o)} or lower to regain`);
+  }
+  if (o.effect === 'slotToRes') {
+    const ch = CH(),
+      k = PICK,
+      r = ch.res[o.gainRes];
+    PICK = null;
+    openPick = null;
+    if (k && ch.slots[k] && r) {
+      ch.slots[k].used++;
+      r.cur = Math.min(r.max, r.cur + 1);
+      toast(`<b>${esc(o.n)}</b>: spent a ${k === 'P' ? 'Pact' : 'level ' + k} slot · ${esc(resName(o.gainRes))} ${r.cur}/${r.max}`);
+    }
   }
   if (o.effect === 'quicken') {
     c.flags.quicken = true;
@@ -10573,6 +10625,20 @@ const ACT = {
         return;
       }
     }
+    if ((o.effect === 'regainSlot' || o.effect === 'slotToRes') && PICK == null) {
+      const L = slotPickOpts(o),
+        r = slotPickReason(o);
+      if (!L.length || (r && ch.strict)) {
+        toast(esc(r || 'Nothing to pick'));
+        return;
+      }
+      if (L.length === 1) PICK = L[0].k;
+      else {
+        openPick = openPick === o._id ? null : o._id;
+        render();
+        return;
+      }
+    }
     if (o.effect === 'wildshape') {
       if (!costFree(o.t)) {
         spend(o.t);
@@ -10670,6 +10736,12 @@ const ACT = {
     save();
     render();
     toast(p.down ? `Shield down: AC ${ch.ac}` : `Shield up: AC ${ch.ac}`);
+  },
+  pickAt(arg) {
+    const [id, k] = arg.split('|');
+    PICK = k;
+    ACT.use(id);
+    PICK = null;
   },
   castAt(arg) {
     const [id, k] = arg.split('|');
@@ -12422,6 +12494,10 @@ function spLib(E, L) {
       const c = JSON.parse(JSON.stringify(s));
       // the demo characters play 2024: for 2014, use the library's 2014 summary instead of their text
       if (o && SP_TXT[c.n.toLowerCase()]) c.d = '';
+      // their text names their own ability (Healing Word "+ CHA" for the bard): in the library it's yours
+      const gen = t => String(t || '').replace(/\s?\+\s?(INT|WIS|CHA)\b/g, ' + your spellcasting modifier');
+      c.d = gen(c.d);
+      if (c.v14 && c.v14.d) c.v14.d = gen(c.v14.d);
       put(c);
     })
   );
@@ -12824,6 +12900,11 @@ function hfGen(B) {
         max14: k >= 18 ? 3 : k >= 6 ? 2 : 1,
         rk: 'cd'
       });
+      // Tasha's optional Harness Divine Power (5e): Channel Divinity for a spell slot
+      if (o) {
+        res('hdp', 'Harness Divine Power', k >= 18 ? 3 : k >= 6 ? 2 : 1, 'long');
+        add('cle.hdp', 'Channel Divinity: Harness Divine Power', 'B', `Spend a Channel Divinity use: regain one spent spell slot of level ${Math.ceil(D.prof / 2)} or lower.`, { res: 'cd', res2: 'hdp', effect: 'regainSlot' });
+      }
       const cr = k >= 17 ? 4 : k >= 14 ? 3 : k >= 11 ? 2 : k >= 8 ? 1 : '½',
         n = k >= 18 ? 4 : k >= 13 ? 3 : k >= 7 ? 2 : 1;
       add(
@@ -13202,6 +13283,10 @@ function hfGen(B) {
     }
     if (k >= 3) {
       res('cd', 'Channel Divinity', k >= 11 ? 3 : 2, 'short', { max14: 1, rk: 'cd' });
+      if (o) {
+        res('hdp', 'Harness Divine Power', k >= 15 ? 3 : k >= 7 ? 2 : 1, 'long');
+        add('pal.hdp', 'Channel Divinity: Harness Divine Power', 'B', `Spend your Channel Divinity: regain one spent spell slot of level ${Math.ceil(D.prof / 2)} or lower.`, { res: 'cd', res2: 'hdp', effect: 'regainSlot' });
+      }
       if (!o)
         add(
           'pal.sense24',
@@ -13754,6 +13839,7 @@ function hbBuild(B) {
     .map(f => patchFeat({ n: f.n, t: f.t, d: f.d, ...JSON.parse(JSON.stringify(f.x)), hid: f.id }, druSub));
   const usedRes = new Set([
     ...feats.map(f => f.res).filter(Boolean),
+    ...feats.map(f => f.res2).filter(Boolean),
     ...kept.filter(f => f.sp && f.sp.res).map(f => f.sp.res),
     'wArcaneRecovery'
   ]);
@@ -14036,8 +14122,9 @@ function hfMore(B, D, F, add, res) {
     if (k >= 5)
       note(
         'bard.insp',
-        o ? 'Font of Inspiration: uses come back on a short rest.' : 'Font of Inspiration: uses come back on a short rest, or spend a spell slot to regain one.'
+        'Font of Inspiration: uses come back on a short rest.'
       );
+    if (k >= 5 && !o) add('bard.font', 'Font of Inspiration', 'F', 'No action: spend a spell slot to regain one use of Bardic Inspiration.', { effect: 'slotToRes', gainRes: 'insp' });
     if (k >= (o ? 6 : 7))
       add(
         'bard.counter',
@@ -14115,12 +14202,11 @@ function hfMore(B, D, F, add, res) {
         { res: 'ws' }
       );
       if (k >= 5)
-        add(
-          'dru.resurge',
-          'Wild Resurgence',
-          'F',
-          'Out of Wild Shape uses? Once per turn, spend a spell slot to regain one. Once per long rest you can also spend a use to regain a level 1 slot.'
-        );
+      {
+        add('dru.resurge', 'Wild Resurgence: slot for Wild Shape', 'F', 'Out of Wild Shape uses? Once per turn, spend a spell slot to regain one (no action).', { effect: 'slotToRes', gainRes: 'ws', needEmpty: true, once: 'resurge' });
+        res('wrslot', 'Wild Resurgence', 1, 'long');
+        add('dru.resurge2', 'Wild Resurgence: Wild Shape for a slot', 'F', 'Once per long rest, no action: spend a Wild Shape use to regain a level 1 spell slot.', { res: 'ws', res2: 'wrslot', effect: 'regainSlot', slotCap: 1 });
+      }
       if (k >= 7) {
         pas('dru.potent', 'Elemental Fury: Potent Spellcasting', `Add +${m.WIS} to the damage of your druid cantrips.`);
         F[F.length - 1].opt = true;
