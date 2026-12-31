@@ -9354,8 +9354,8 @@ const ACT = {
     const i = +id.slice(1);
     const sp = CH().spells[i];
     if (!sp) return;
-    if (k === 't') sp.t = v;
-    else if (k === 'conc') sp.conc = !sp.conc;
+    if (k === 't') (sp.t = v), ((sp.mine = sp.mine || {}).t = v);
+    else if (k === 'conc') (sp.conc = !sp.conc), ((sp.mine = sp.mine || {}).conc = sp.conc);
     else if (k === 'ok') {
       sp.unconfirmed = false;
       sp.d = sp.d.replace(/ The app filled this in.*$/, ' Confirmed by you.');
@@ -16763,9 +16763,25 @@ function hbWpSet(i, k, v) {
 }
 
 /* ---------- builder: apply ---------- */
+// characters made in the builder follow the app: rebuild from their saved choices when the app has changed,
+// keeping HP, used slots and uses, prepared spells and your own additions (same as saving in the builder)
+const BUILD_V = 2;
+function buildRefresh() {
+  const ch = S && S.char;
+  if (!ch || ch.source !== 'hand' || !ch.build || ch.buildV === BUILD_V) return;
+  try {
+    const before = JSON.stringify([ch.feats.map(f => f.n + f.t), Object.keys(ch.res || {})]);
+    hbApply(JSON.parse(JSON.stringify(ch.build)), true);
+    CH().buildV = BUILD_V;
+    const after = JSON.stringify([CH().feats.map(f => f.n + f.t), Object.keys(CH().res || {})]);
+    if (before !== after) setTimeout(() => toast(`<b>${esc(CH().name)}</b> is up to date with the latest app rules`), 400);
+    save();
+  } catch (e) {}
+}
 function hbApply(B, keepFight) {
   const ch = hbBuild(B),
     old = S.char;
+  ch.buildV = BUILD_V; // bump BUILD_V when the builder's rules change, so saved characters catch up
   if (old && old.source === 'hand' && keepFight) {
     // edited, or the edition switched: keep what's been used
     if (old.hp) {
@@ -16778,7 +16794,9 @@ function hbApply(B, keepFight) {
     });
     Object.values(old.res || {}).forEach(r => {
       const n = ch.res[r.k];
-      if (n) n.cur = Math.max(0, Math.min(n.max, n.max - ((r.max || 0) - (r.cur || 0))));
+      // uses spent stay spent, counted against the maximum that applies at this table (5e or 5.5e)
+      const nm = n && n.rk && n.max14 != null && is14(n.rk) ? n.max14 : n && n.max;
+      if (n) n.cur = Math.max(0, Math.min(nm, nm - ((r.max || 0) - (r.cur || 0))));
     });
     ch.spells.push(...(old.spells || []).filter(x => x.added && !ch.spells.some(y => y.n === x.n)));
     // spells you switched off for today stay switched off
@@ -16791,6 +16809,13 @@ function hbApply(B, keepFight) {
       });
     }
     ch.feats.push(...(old.feats || []).filter(x => x.custom && !x.hid));
+    // your own changes to a spell (cost, concentration) survive a rebuild
+    [...(old.spells || []), ...(old.book || [])]
+      .filter(x => x.mine)
+      .forEach(x => {
+        const n = [...ch.spells, ...(ch.book || [])].find(y => y.n === x.n);
+        if (n) Object.assign(n, x.mine, { mine: x.mine });
+      });
     ch.items = [
       ...ch.items.filter(i => !(old.items || []).some(o => o.n === i.n)),
       ...(old.items || [])
@@ -17604,6 +17629,7 @@ Object.assign(ACT, {
     S = x.S;
     acMigrate(S.char);
     spFixChar(S.char);
+    buildRefresh();
     hist = [];
     closeSheet();
     render();
@@ -20285,6 +20311,7 @@ Object.assign(ACT, {
 try {
   acMigrate(S && S.char);
   spFixChar(S && S.char);
+  buildRefresh();
   render();
 } catch (e) {
   console.error(e);
