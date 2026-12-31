@@ -538,6 +538,11 @@ body.hasroll #rollbg{opacity:1;pointer-events:auto}
 .react .combo{border-radius:6px;padding:1px 7px;font-size:calc(11px * var(--fs,1));letter-spacing:.04em;text-transform:uppercase}
 .react.glow{animation:comboGlow 1.8s ease-out 1}
 @media (prefers-reduced-motion:reduce){.react.glow{animation:none}}
+
+#roll .ckv{margin-top:10px;padding:9px 12px;border-radius:12px;font-weight:700;font-size:calc(14.5px * var(--fs,1));text-align:center}
+#roll .ckv.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+#roll .ckv.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+#roll .ckv b{color:inherit}
 </style>
 </head>
 <body>
@@ -10837,8 +10842,11 @@ const ACT = {
       S.ws.hp -= v;
       const dc = Math.max(10, Math.floor(v / 2));
       if (S.ws.hp > 0) {
-        if (S.conc) toast(`Concentration check: <b>CON save DC ${dc}</b>`);
         render();
+        if (S.conc) {
+          closeSheet();
+          concCheck(dc, `Your ${esc(S.ws.n)} form took ${v} damage`);
+        }
         return;
       }
       const over = -S.ws.hp,
@@ -10846,8 +10854,11 @@ const ACT = {
       S.ws = null;
       wsBack = `Your ${esc(n)} form drops to 0 HP — you change back${over ? ` and take <b>${over}</b> leftover damage` : ''}`;
       if (!over) {
-        toast(wsBack + (S.conc ? `<br>Concentration check: <b>CON save DC ${dc}</b>` : ''));
         render();
+        if (S.conc) {
+          closeSheet();
+          concCheck(dc, wsBack);
+        } else toast(wsBack);
         return;
       }
       dcFrom = v;
@@ -10981,10 +10992,10 @@ const ACT = {
         toast(
           `${wardMsg ? wardMsg + '<br>' : ''}Focused Conjuration: taking damage can't break your concentration on <b>${esc(S.conc)}</b>`
         );
-      else if (S.conc)
-        toast(
-          `${wardMsg ? wardMsg + '<br>' : ''}Concentration check: <b>CON save DC ${dc}</b>${S.cond.blessed ? ' (+1d4 Blessed)' : ''}${saveHints()}${CH().saves ? `<br>Your CON save: ${CH().saves[2] + (S.blade ? intMod() : 0) >= 0 ? '+' : ''}${CH().saves[2] + (S.blade ? intMod() : 0)}${S.blade ? ' (incl. Bladesong)' : ''}` : S.blade ? `<br>Bladesong: +${intMod()} to this save` : ''}`
-        );
+      else if (S.conc) {
+        closeSheet();
+        concCheck(dc, `${wardMsg ? wardMsg + ' · ' : ''}You took ${v} damage · HP ${hp.cur}/${hp.max}`);
+      }
       else if (hp.cur === 0)
         toast(
           S.dying && S.dying.dead
@@ -10993,10 +11004,12 @@ const ACT = {
         );
       else toast(`${petMsg}${wardMsg ? wardMsg + '<br>' : ''}You take ${v} damage · HP ${hp.cur}/${hp.max}`);
     }
-    if (k === 'dmg' && relent)
-      toast(
-        `<b>${esc(relent)}</b>: you drop to 1 HP instead of 0${S.conc ? `<br>Concentration check: <b>CON save DC ${Math.max(10, Math.floor(v / 2))}</b>` : ''}`
-      );
+    if (k === 'dmg' && relent) {
+      if (S.conc) {
+        closeSheet();
+        concCheck(Math.max(10, Math.floor(v / 2)), `${esc(relent)}: you drop to 1 HP instead of 0`);
+      } else toast(`<b>${esc(relent)}</b>: you drop to 1 HP instead of 0`);
+    }
     if (k === 'heal') {
       hp.cur = Math.min(hp.max, hp.cur + v);
       if (S.dying && hp.cur > 0) {
@@ -19907,6 +19920,85 @@ function rollCard(m) {
   rollShow(true);
   return true;
 }
+/* ---------- concentration check: a card that waits for you ---------- */
+let CK = null;
+function concCheck(dc, lead = '') {
+  if (!S.conc) return;
+  const ch = CH(),
+    bonus = (ch.saves ? ch.saves[2] : (ch.mods6 || [0, 0, 0])[2]) + (S.blade ? intMod() : 0),
+    adv = hasP('War Caster') ? 'War Caster' : hasP('Eldritch Mind') ? 'Eldritch Mind' : '';
+  CK = { dc, bonus, adv, lead, spell: S.conc, roll: null };
+  RC = null;
+  concShow(true);
+}
+function concShow(enter) {
+  const r = $('#roll');
+  if (!CK) return;
+  const K = CK,
+    sg = n => (n < 0 ? '−' + -n : '+' + n),
+    R = K.roll,
+    ok = R && R.total >= K.dc;
+  const notes = [
+    K.lead,
+    K.adv ? `Roll with advantage: ${esc(K.adv)}` : '',
+    S.cond.blessed || S.cond.baned ? `${S.cond.blessed ? 'Bless: +1d4' : 'Bane: −1d4'}${DICE ? ' is rolled in' : ''}` : '',
+    S.blade ? `Bladesong: +${intMod()} is included` : '',
+    ...condFx().sv.map(esc),
+    saveHints().replace(/<[^>]+>/g, ' ').trim()
+  ].filter(Boolean);
+  const box1 = R
+    ? `<b class="${ok ? '' : 'fumble'}">${R.total}</b><span>CON save</span><small>d20 ${R.dice.join(' & ')} ${sg(K.bonus)}${d4Txt(R)}</small>`
+    : `<b>${sg(K.bonus)}</b><span>your CON save</span>`;
+  const verdict = R
+    ? `<div class="ckv ${ok ? 'ok' : 'bad'}">${ok ? `Concentration holds: <b>${esc(K.spell)}</b> keeps going` : `Concentration broken: <b>${esc(K.spell)}</b> ends`}</div>`
+    : '';
+  r.innerHTML = `<button class="rx" onclick="event.stopPropagation();concDone(true)" aria-label="Close">✕</button>
+  <div class="rn">Concentration check <span class="mut">(${esc(K.spell)})</span></div>
+  <div class="rstats"><div>${box1}</div><div><b>${K.dc}</b><span>DC to beat</span><small>10 or half the damage</small></div></div>
+  ${DICE ? `<div class="rmode" onclick="event.stopPropagation()">${[['normal', 'Normal'], ['adv', 'Advantage'], ['dis', 'Disadvantage']].map(([k, l]) => `<button class="${(K.mode || (K.adv ? 'adv' : 'normal')) === k ? 'on' : ''}" onclick="concMode('${k}')">${l}</button>`).join('')}</div>` : ''}
+  ${notes.length ? `<div class="rnotes">${notes.map(x => `<div class="mut">${x}</div>`).join('')}</div>` : ''}
+  ${verdict}
+  ${
+    R
+      ? `<div class="rbtns" onclick="event.stopPropagation()"><button class="btn" onclick="concRoll()">${I.dice || ''} Reroll</button><button class="btn pri" onclick="concDone(${ok})">Done</button></div>`
+      : `${DICE ? `<div class="rbtns" onclick="event.stopPropagation()"><button class="btn pri" style="flex:1" onclick="concRoll()">${I.dice || ''} Roll CON save</button></div>` : ''}
+  <div class="sm mut" style="margin-top:12px;text-align:center">${DICE ? 'Or roll it yourself:' : 'Roll your CON save:'}</div>
+  <div class="rbtns" onclick="event.stopPropagation()"><button class="btn" onclick="concDone(true)">Made it</button><button class="btn" onclick="concDone(false)">Failed</button></div>`
+  }`;
+  r.classList.toggle('dice', DICE);
+  if (enter) {
+    r.classList.remove('on');
+    void r.offsetWidth;
+    const t = $('#toast');
+    if (t) t.classList.remove('on');
+  }
+  r.classList.add('on');
+  document.body.classList.add('hasroll');
+}
+function concMode(k) {
+  CK.mode = k;
+  if (CK.roll) concRoll();
+  else concShow();
+}
+function concRoll() {
+  const m = CK.mode || (CK.adv ? 'adv' : 'normal'),
+    a = d(20),
+    b = m === 'normal' ? null : d(20),
+    nat = b == null ? a : m === 'adv' ? Math.max(a, b) : Math.min(a, b),
+    b4 = d4Mod();
+  CK.roll = { dice: b == null ? [a] : [a, b], nat, b4, total: nat + CK.bonus + (b4 ? b4.v : 0) };
+  concShow();
+}
+function concDone(kept) {
+  const sp = CK && CK.spell;
+  CK = null;
+  rollClose();
+  if (!kept && sp && S.conc === sp) {
+    S.conc = null;
+    toast(`Your concentration on <b>${esc(sp)}</b> ends`);
+  }
+  render();
+}
 function rollShow(enter) {
   const r = $('#roll');
   if (!RC) return;
@@ -19992,6 +20084,7 @@ function rollClose() {
 }
 // tapping the card closes it, unless it has dice buttons to tap
 function rollTap() {
+  if (CK) return; // the concentration card waits for an answer
   if (!DICE) rollClose();
 }
 function rollMode(k) {
