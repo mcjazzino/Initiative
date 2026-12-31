@@ -5362,7 +5362,6 @@ function tile(act, ic, t, sub, off, cls = '') {
 function offView() {
   const c = C(),
     rx = allReactions(),
-    nR = rx.filter(usableNow).length,
     rc = reactCombos(),
     rcTag = rc.length ? `<span class="combol" data-combo="${esc(rc.map(x => x.k).join('|'))}"><span class="combo">Combo</span></span>` : '';
   const sa = !S.ws && feats().find(f => f.kind === 'sneak');
@@ -5375,7 +5374,7 @@ function offView() {
   <button class="react ${c.reaction ? '' : 'used'}" style="margin-top:12px;width:100%;display:block" data-act="toReactions">
    <div class="ring">${I.shield}</div>
    <div class="display" style="font-size:calc(20px * var(--fs,1));font-weight:700">${c.reaction ? 'Reaction Ready' : 'Reaction Used'}</div>${rcTag}
-   <div class="sm mut" style="margin-top:4px">${c.reaction ? `You can respond once before your next turn${nR ? ` · <b style="color:var(--acct)">${c.held.length ? 'see held actions & ' : ''}${nR} option${nR > 1 ? 's' : ''} below ↓</b>` : ''}` : `${spentOn('reaction') === 'Surprised' ? 'Surprised — no reactions until your first turn ends' : `Used on ${esc(spentOn('reaction') || 'a reaction')} · back at the start of your turn`}`}</div>
+   ${c.reaction ? '' : `<div class="sm mut" style="margin-top:4px">${spentOn('reaction') === 'Surprised' ? 'Surprised — no reactions until your first turn ends' : `Used on ${esc(spentOn('reaction') || 'a reaction')} · back at the start of your turn`}</div>`}
   </button>
   ${resStrip()}
   ${condCard()}${c.status.length || S.cond.prone || condList().length || S.rage ? `<div class="status">${S.rage ? '<span class="tag a">Raging — halve bludgeoning, piercing & slashing damage</span>' : ''}${S.cond.prone ? '<span class="tag warn">Prone — melee attacks vs you have advantage</span>' : ''}${condTags()}${c.status.map(s => `<span class="tag a">${esc(s)}${s === 'Dodging' ? ' — attacks vs you have disadvantage' : ''}</span>`).join('')}</div>` : ''}
