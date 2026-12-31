@@ -5370,13 +5370,12 @@ function offView() {
     header(
       `<div class="row between" style="margin-top:12px"><span class="xs mut">${c.round ? `Round ${c.round} · ` : ''}Waiting for your turn</span>${edBadge()}</div>`
     ) +
-    `${S.dying ? `<div style="margin-top:12px">${dyingPanel()}</div>` : ''}
+    `${resStrip()}${S.dying ? `<div style="margin-top:12px">${dyingPanel()}</div>` : ''}
   <button class="react ${c.reaction ? '' : 'used'}" style="margin-top:12px;width:100%;display:block" data-act="toReactions">
    <div class="ring">${I.shield}</div>
    <div class="display" style="font-size:calc(20px * var(--fs,1));font-weight:700">${c.reaction ? 'Reaction Ready' : 'Reaction Used'}</div>${rcTag}
    ${c.reaction ? '' : `<div class="sm mut" style="margin-top:4px">${spentOn('reaction') === 'Surprised' ? 'Surprised — no reactions until your first turn ends' : `Used on ${esc(spentOn('reaction') || 'a reaction')} · back at the start of your turn`}</div>`}
   </button>
-  ${resStrip()}
   ${condCard()}${c.status.length || S.cond.prone || condList().length || S.rage ? `<div class="status">${S.rage ? '<span class="tag a">Raging — halve bludgeoning, piercing & slashing damage</span>' : ''}${S.cond.prone ? '<span class="tag warn">Prone — melee attacks vs you have advantage</span>' : ''}${condTags()}${c.status.map(s => `<span class="tag a">${esc(s)}${s === 'Dodging' ? ' — attacks vs you have disadvantage' : ''}</span>`).join('')}</div>` : ''}
   ${c.held.length ? '' : reactList}
   ${c.held.length ? `<div class="row between sec" id="heldList"><span class="xs">Held Actions</span><span class="sm">${c.held.length}</span></div>` : ''}
