@@ -543,6 +543,9 @@ body.hasroll #rollbg{opacity:1;pointer-events:auto}
 #roll .ckv.ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
 #roll .ckv.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
 #roll .ckv b{color:inherit}
+
+.cfdup{margin-top:9px;padding:9px 11px;border-radius:12px;background:color-mix(in srgb,var(--acc) 9%,transparent);font-size:calc(13px * var(--fs,1));line-height:1.45}
+.dupline{margin-top:6px;font-size:calc(12px * var(--fs,1));color:var(--mut)}
 </style>
 </head>
 <body>
@@ -12805,6 +12808,27 @@ function hbUnarmed(B) {
 
 /* ---------- builder: class features ----------
    Each entry: {id, n, t, d, x (engine flags), opt (true = only if the player picks it), sp (a spell it brings)} */
+/* ---------- your own features that double a built-in one ---------- */
+const cfNorm = n =>
+  String(n || '')
+    .toLowerCase()
+    .replace(/\(.*?\)/g, '')
+    .replace(/[^a-z0-9: ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+const cfTail = n => cfNorm(n).split(':').pop().trim();
+// a built-in feature with the same name (whole, or the part after "Channel Divinity:" and the like)
+function cfDouble(f, F) {
+  const a = cfNorm(f.n),
+    t = cfTail(f.n);
+  return F.find(x => !/^cf\./.test(x.id) && !x.x.passive && (cfNorm(x.n) === a || (t.length > 3 && cfTail(x.n) === t)));
+}
+// its own counter, while its name points at a pool the app already tracks
+function cfPool(f, R) {
+  if (f.p || !f.u) return null;
+  const a = cfNorm(f.n);
+  return R.find(r => !/^cf\d/.test(r.k) && [r.n, r.n14].filter(Boolean).some(n => a.includes(cfNorm(n).replace(/ points?$| pool$/, '')))) || null;
+}
 function hfGen(B) {
   const D = hbDer(B),
     o = D.o14,
@@ -13574,11 +13598,16 @@ function hfGen(B) {
       return;
     }
     if (f.p && R.some(r => r.k === f.p)) {
-      add('cf.' + i, f.n, f.t || 'A', f.d || '', { res: f.p, step: f.c || 1 });
+      const dup = !f.keep && cfDouble(f, F);
+      add('cf.' + i, f.n, f.t || 'A', f.d || '', { res: f.p, step: f.c || 1, ...(dup ? { dupOf: dup.n } : {}) });
       return;
     }
+    // a likely double of a built-in feature: noted (in the builder and in play) until the player decides
+    const dup = !f.keep && cfDouble(f, F),
+      pool = !f.keep && !dup && cfPool(f, R),
+      mark = dup ? { dupOf: dup.n } : pool ? { poolOf: pool.n } : {};
     if (f.u) res('cf' + i, f.n, f.u, f.r || 'long');
-    add('cf.' + i, f.n, f.t || 'A', f.d || '', f.u ? { res: 'cf' + i } : {});
+    add('cf.' + i, f.n, f.t || 'A', f.d || '', { ...(f.u ? { res: 'cf' + i } : {}), ...mark });
   });
   const sk = spcKey(B.species),
     opt = spcOpt(B),
@@ -16513,7 +16542,7 @@ function hbFeatures() {
   ${hbFeatsSec(B, G)}
   <div class="xs sec">Your own features</div>
   ${(B.cf || []).map((f, i) => `<div class="item"><div class="row between" style="align-items:flex-start;gap:10px"><div style="flex:1;min-width:0"><div class="t">${esc(f.n)}</div>
-    <div class="row" style="gap:5px;margin-top:5px">${costTag(f.t)}${cfUseTag(f, G)}</div>${f.d ? `<div class="d">${esc(f.d)}</div>` : ''}</div>
+    <div class="row" style="gap:5px;margin-top:5px">${costTag(f.t)}${cfUseTag(f, G)}</div>${f.d ? `<div class="d">${esc(f.d)}</div>` : ''}${cfNote(f, i, G)}</div>
     <button class="iconbtn" style="width:34px;height:34px" data-act="hbCfDel" data-arg="${i}" aria-label="Remove">✕</button></div></div>`).join('')}
   <details class="rcat" ${(B.cf || []).length && !HCFO ? '' : 'open'} ontoggle="HCFO=this.open"><summary>Missing something? Add it</summary>
    <p class="sm mut" style="line-height:1.5;margin:8px 0">A subclass feature, feat, species trait or magic item you use in a fight. Copy it from your sheet.${pools.length ? ` If it spends ${esc(pools.map(resLabel).slice(0, 2).join(' or '))}, pick that in the list below.` : ''}</p>
@@ -16607,6 +16636,23 @@ function cfPools(G) {
 }
 function resLabel(r) {
   return (HB.ed === '2014' && r.n14) || r.n;
+}
+// the note under one of your own features that looks like a double
+function cfNote(f, i, G) {
+  if (f.keep) return '';
+  const T = { A: 'Action', B: 'Bonus Action', R: 'Reaction', F: 'no action' },
+    dup = cfDouble(f, G.F);
+  if (dup) {
+    const r = dup.x.res && G.R.find(x => x.k === dup.x.res),
+      diff = (f.t || 'A') !== dup.t ? ` Yours is a ${T[f.t || 'A']}, the app's a ${T[dup.t] || dup.t}.` : '';
+    return `<div class="cfdup"><div>The app already has <b>${esc(dup.n)}</b> (${T[dup.t] || dup.t}${r ? `, uses ${esc(resLabel(r))}` : ''}).${diff}</div>
+      <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-act="hbCfDel" data-arg="${i}">Remove mine</button><button class="btn sm ghost" data-act="hbCfKeep" data-arg="${i}">Keep both</button></div></div>`;
+  }
+  const pool = cfPool(f, G.R);
+  if (pool)
+    return `<div class="cfdup"><div>It has its own uses, but the app already counts <b>${esc(resLabel(pool))}</b>. Spend from that instead?</div>
+      <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-act="hbCfLink" data-arg="${i}|${pool.k}">Use ${esc(resLabel(pool))}</button><button class="btn sm ghost" data-act="hbCfKeep" data-arg="${i}">Keep its own uses</button></div></div>`;
+  return '';
 }
 function cfUseTag(f, G) {
   if (f.p) {
@@ -16765,7 +16811,7 @@ function hbWpSet(i, k, v) {
 /* ---------- builder: apply ---------- */
 // characters made in the builder follow the app: rebuild from their saved choices when the app has changed,
 // keeping HP, used slots and uses, prepared spells and your own additions (same as saving in the builder)
-const BUILD_V = 2;
+const BUILD_V = 3;
 function buildRefresh() {
   const ch = S && S.char;
   if (!ch || ch.source !== 'hand' || !ch.build || ch.buildV === BUILD_V) return;
@@ -16852,6 +16898,21 @@ Object.assign(ACT, {
     HLV = -1;
     HB._resumed = !!d;
     openSheet('Build a character', hbSheet);
+  },
+  hbCfKeep(i) {
+    if (HB.cf && HB.cf[+i]) HB.cf[+i].keep = true;
+    hbDraftSave && hbDraftSave();
+    render();
+  },
+  hbCfLink(arg) {
+    const [i, k] = arg.split('|'),
+      f = HB.cf && HB.cf[+i];
+    if (!f) return;
+    f.p = k;
+    f.c = 1;
+    f.u = 0;
+    hbDraftSave && hbDraftSave();
+    render();
   },
   hbEdit(fresh) {
     const b = CH().build;
@@ -18447,7 +18508,12 @@ function invisBanner() {
 function ruleLines(o) {
   const n = needLine(o),
     h = headsUp(o);
-  return (n ? `<div class="need">${esc(n)}</div>` : '') + h.map(x => `<div class="heads">${esc(x)}</div>`).join('');
+  return (
+    (n ? `<div class="need">${esc(n)}</div>` : '') +
+    h.map(x => `<div class="heads">${esc(x)}</div>`).join('') +
+    (o.dupOf ? `<div class="dupline">The app also has ${esc(o.dupOf)} · check Edit character</div>` : '') +
+    (o.poolOf ? `<div class="dupline">The app also counts ${esc(o.poolOf)} · check Edit character</div>` : '')
+  );
 }
 
 /* ---------- your spellbook: the spells you have, and which ones are prepared today ----------
